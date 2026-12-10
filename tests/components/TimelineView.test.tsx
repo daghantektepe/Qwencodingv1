@@ -9,7 +9,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import TimelineView from '../../src/components/Timeline/TimelineView';
 import * as timelineStoreModule from '../../src/services/timelineStore';
-import { mockEvents, mockPlotlines, mockMarkers } from '../../src/mocks/timelineMocks';
+import { mockEvents, mockPlotlines, mockMarkers } from '../fixtures/timelineMocks';
 
 // Mock localStorage
 const localStorageMock = (() => {

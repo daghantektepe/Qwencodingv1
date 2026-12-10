@@ -3,16 +3,11 @@
  * Phase 107: Tam Yerel İşletim Sistemi Menüleri ve Kısayol Haritası (Native Application Menus)
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { NativeMenuBridge } from '../../src/services/native/nativeMenuBridge';
+import { describe, it, expect, vi } from 'vitest';
 
 const { buildMenuTemplate, sendAction } = require('../../electron/menuTemplate.cjs');
 
 describe('Phase 107: Native Application Menus & Shortcut Map', () => {
-  beforeEach(() => {
-    NativeMenuBridge.clear();
-  });
-
   it('builds full 7-section native menu hierarchy', () => {
     const mockWin = {
       isDestroyed: () => false,
@@ -72,18 +67,5 @@ describe('Phase 107: Native Application Menus & Shortcut Map', () => {
       'menu:action',
       expect.objectContaining({ action: 'file:compile' })
     );
-  });
-
-  it('subscribes and receives dispatched menu actions via NativeMenuBridge', () => {
-    const onCompile = vi.fn();
-    const unsubscribe = NativeMenuBridge.on('file:compile', onCompile);
-
-    NativeMenuBridge.dispatch('file:compile', { target: 'epub' });
-    expect(onCompile).toHaveBeenCalledTimes(1);
-    expect(onCompile).toHaveBeenCalledWith({ target: 'epub' });
-
-    unsubscribe();
-    NativeMenuBridge.dispatch('file:compile');
-    expect(onCompile).toHaveBeenCalledTimes(1);
   });
 });

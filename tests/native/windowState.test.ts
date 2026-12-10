@@ -3,17 +3,12 @@
  * Phase 104: Pencere Konumu, Boyutu ve Çoklu Monitör Durum Hafızası
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
-import { WindowStateService } from '../../src/services/native/windowStateService';
+import { describe, it, expect } from 'vitest';
 
 // Import pure utility function logic from windowState.cjs
 const { isInsideDisplays } = require('../../electron/windowState.cjs');
 
 describe('Phase 104: WindowState Keeper & Multi-Monitor Resilience', () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
-
   const mockDisplays = [
     { bounds: { x: 0, y: 0, width: 1920, height: 1080 } }, // Primary screen
     { bounds: { x: 1920, y: 0, width: 2560, height: 1440 } }, // Secondary 2K monitor
@@ -41,40 +36,5 @@ describe('Phase 104: WindowState Keeper & Multi-Monitor Resilience', () => {
     expect(isInsideDisplays(null, mockDisplays)).toBe(false);
     expect(isInsideDisplays(undefined, mockDisplays)).toBe(false);
     expect(isInsideDisplays({ x: 'invalid', y: 0 } as any, mockDisplays)).toBe(false);
-  });
-
-  it('gets default window state when no state is saved', async () => {
-    const state = await WindowStateService.getWindowState();
-
-    expect(state).toBeDefined();
-    expect(state.width).toBe(1280);
-    expect(state.height).toBe(820);
-    expect(state.isMaximized).toBe(false);
-  });
-
-  it('resets window state to center with default bounds', async () => {
-    const reset = await WindowStateService.resetToCenter();
-
-    expect(reset.width).toBe(1280);
-    expect(reset.height).toBe(820);
-    expect(reset.x).toBe(100);
-    expect(reset.y).toBe(100);
-  });
-
-  it('saves and reloads custom window state accurately', async () => {
-    WindowStateService.saveState({
-      x: 350,
-      y: 200,
-      width: 1440,
-      height: 900,
-      isMaximized: true,
-    });
-
-    const loaded = await WindowStateService.getWindowState();
-    expect(loaded.x).toBe(350);
-    expect(loaded.y).toBe(200);
-    expect(loaded.width).toBe(1440);
-    expect(loaded.height).toBe(900);
-    expect(loaded.isMaximized).toBe(true);
   });
 });

@@ -1,7 +1,8 @@
 import { act, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { App } from '../src/App';
-import { countWords, createSampleProject, projectWordCount } from '../src/lib/project';
+import { countTreeWords, countWords } from '../src/utils/count.js';
+import { createDoc, createFolder } from '../src/state/tree.js';
 
 describe('OpenScriv MVP', () => {
   it('renders binder, editor, and inspector', () => {
@@ -25,9 +26,9 @@ describe('OpenScriv MVP', () => {
     expect(screen.getByTestId('word-count')).toHaveTextContent('4 kelime');
   });
 
-  it('counts words across the sample project', () => {
-    const project = createSampleProject();
+  it('counts words across the project tree', () => {
+    const tree = [createFolder('Manuskript', [createDoc('Bölüm 1', 'alpha beta gamma'), createDoc('Bölüm 2', 'delta — epsilon')])];
     expect(countWords('alpha beta gamma')).toBe(3);
-    expect(projectWordCount(project)).toBeGreaterThan(5);
+    expect(countTreeWords(tree)).toBe(5);
   });
 });
