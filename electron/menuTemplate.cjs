@@ -90,10 +90,6 @@ function buildMenuTemplate(mainWindow, options = {}) {
           accelerator: 'CmdOrCtrl+E',
           click: () => sendAction(mainWindow, 'file:compile'),
         },
-        {
-          label: 'Toplu Dışa Aktar (Batch Export)...',
-          click: () => sendAction(mainWindow, 'file:batch-export'),
-        },
         { type: 'separator' },
         {
           label: isMac ? 'Pencereyi Kapat' : 'Çıkış',

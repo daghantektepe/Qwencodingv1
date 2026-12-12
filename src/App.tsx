@@ -69,7 +69,6 @@ import {
   BookOpen,
   Map as MapIcon,
   Activity,
-  PackageCheck,
   Zap,
   Book,
   Users,
@@ -92,7 +91,6 @@ const TimelineView = lazyView(() => import('./components/Timeline/TimelineView.t
 const CodexManager = lazyView(() => import('./components/Codex/CodexManager').then((m) => m.default));
 const InteractiveMapViewer = lazyView(() => import('./components/Map/InteractiveMapViewer.tsx').then((m) => m.InteractiveMapViewer));
 const ProjectHealthDashboard = lazyView(() => import('./components/Audit/ProjectHealthDashboard.tsx').then((m) => m.ProjectHealthDashboard));
-const BatchExportModal = lazyView(() => import('./components/Publish/BatchExportModal.tsx').then((m) => m.BatchExportModal));
 const NightFilterSettings = lazyView(() => import('./components/Theme/NightFilterSettings.tsx').then((m) => m.NightFilterSettings));
 const SnippetManagerModal = lazyView(() => import('./components/Snippets/SnippetManagerModal.tsx').then((m) => m.SnippetManagerModal));
 const DictionaryLookupPopover = lazyView(() => import('./components/Dictionary/DictionaryLookupPopover.tsx').then((m) => m.DictionaryLookupPopover));
@@ -368,7 +366,6 @@ export function App() {
 
   // Stüdyo Araç Modalları (Faz 88 - Faz 98)
   const [healthDashboardOpen, setHealthDashboardOpen] = useState(false);
-  const [batchExportOpen, setBatchExportOpen] = useState(false);
   const [nightFilterOpen, setNightFilterOpen] = useState(false);
   const [snippetsOpen, setSnippetsOpen] = useState(false);
   const [dictionaryOpen, setDictionaryOpen] = useState(false);
@@ -575,9 +572,6 @@ export function App() {
           break;
         case 'file:compile':
           setCompileOpen(true);
-          break;
-        case 'file:batch-export':
-          setBatchExportOpen(true);
           break;
         default:
           break;
@@ -868,12 +862,6 @@ export function App() {
       group: 'Stüdyo Araçları',
       shortcut: 'Ctrl+Shift+H',
       run: () => setHealthDashboardOpen(true),
-    },
-    {
-      id: 'open-batch-export',
-      title: 'Toplu Çoklu Format Dağıtım Kiti',
-      group: 'Dışa Aktar',
-      run: () => setBatchExportOpen(true),
     },
     {
       id: 'open-night-filter',
@@ -1473,18 +1461,6 @@ export function App() {
               </div>
 
               <div
-                onClick={() => { setToolsDrawerOpen(false); setBatchExportOpen(true); }}
-                style={{ padding: '14px', borderRadius: '8px', border: '1px solid var(--border, #d9d4c8)', background: 'var(--bg-elevated, #fff)', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '6px' }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--accent, #7a6c4f)', fontWeight: 600 }}>
-                  <PackageCheck size={18} /> Toplu Dağıtım Kiti
-                </div>
-                <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-secondary, #6b6455)' }}>
-                  EPUB 3, PDF, DOCX, Markdown formatlarında tek tıkla toplu yayın arşivi.
-                </p>
-              </div>
-
-              <div
                 onClick={() => { setToolsDrawerOpen(false); setNightFilterOpen(true); }}
                 style={{ padding: '14px', borderRadius: '8px', border: '1px solid var(--border, #d9d4c8)', background: 'var(--bg-elevated, #fff)', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '6px' }}
               >
@@ -1562,16 +1538,6 @@ export function App() {
             />
           </div>
         </div>
-      )}
-
-      {/* Toplu Çoklu Format Dağıtım Kiti Modal (Faz 97) */}
-      {batchExportOpen && (
-        <BatchExportModal
-          documents={allDocuments}
-          projectName={project.name || 'OpenScriv Projesi'}
-          authorName="Yazar"
-          onClose={() => setBatchExportOpen(false)}
-        />
       )}
 
       {/* Yedekleme Geçmişi (Faz 93) Faz 0'da gizlendi: localStorage'a yazıyor, projeler arası

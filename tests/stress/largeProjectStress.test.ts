@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { ProjectHealthAuditor } from '../../src/services/audit/projectHealthAuditor';
-import { batchExporterService } from '../../src/services/publish/batchExporter';
+import { collectChapters, toDocx, toEpub } from '../../src/services/export/manuscript';
 
 describe('Phase 99: Large Project Scaling Stress Suite (10,000 Documents)', () => {
   it('should generate and index 10,000 document nodes under 2 seconds', () => {
@@ -32,25 +32,29 @@ describe('Phase 99: Large Project Scaling Stress Suite (10,000 Documents)', () =
     expect(auditDuration).toBeLessThan(1500); // 10,000 docs audited in sub-1.5s
   });
 
-  it('should batch export large multi-chapter document sets without OOM or freezing', async () => {
-    const chapters = Array.from({ length: 50 }, (_, i) => ({
-      id: `ch_${i}`,
-      title: `Bölüm ${i + 1}`,
-      content: `Bölüm ${i + 1} edebi içeriği. `.repeat(30)
-    }));
+  it('exports a 50-chapter manuscript to DOCX and EPUB without freezing', async () => {
+    const tree = [{
+      id: 'draft',
+      type: 'folder',
+      title: 'Taslak',
+      children: Array.from({ length: 50 }, (_, i) => ({
+        id: `ch_${i}`,
+        type: 'doc',
+        title: `Bölüm ${i + 1}`,
+        content: '',
+        contentHtml: `<p><strong>Bölüm ${i + 1}</strong> edebi içeriği.</p>`.repeat(30),
+      })),
+    }];
 
     const start = performance.now();
-    const result = await batchExporterService.exportAll(chapters, {
-      formats: ['markdown', 'txt'],
-      splitByChapter: true,
-      includeCoverPage: true,
-      includeTableOfContents: true,
-      projectName: 'Devasa Roman',
-      authorName: 'Daghan'
-    });
+    const chapters = collectChapters(tree);
+    const docx = await toDocx('Devasa Roman', chapters);
+    const epub = await toEpub('Devasa Roman', chapters, { id: 'stress', modified: '2026-12-12T00:00:00Z' });
     const duration = performance.now() - start;
 
-    expect(result.totalFiles).toBe(100); // 50 * 2 = 100 files
-    expect(duration).toBeLessThan(1000); // Sub-1 second
+    expect(chapters).toHaveLength(50);
+    expect(docx.length).toBeGreaterThan(5000);
+    expect(epub.length).toBeGreaterThan(5000);
+    expect(duration).toBeLessThan(5000);
   });
 });
