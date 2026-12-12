@@ -35,6 +35,17 @@ function countWords(text) {
   return t.split(/\s+/).filter((tok) => /[\p{L}\p{N}]/u.test(tok)).length;
 }
 
+// Ağaç güncellemeleri yalnızca değişen düğümü yeni nesneyle değiştirir; diğerlerinin sayımı önbellekten gelir.
+const wordCache = new WeakMap();
+function nodeWords(node) {
+  let n = wordCache.get(node);
+  if (n === undefined) {
+    n = countWords(node.content);
+    wordCache.set(node, n);
+  }
+  return n;
+}
+
 /**
  * @param {Object} props
  * @param {Array<any>} [props.tree]
@@ -182,7 +193,7 @@ export default function Binder({
     const isOpen = expanded.has(node.id) || Boolean(query.trim());
     const isSelected = selectedId === node.id;
     const isEditing = editingId === node.id;
-    const words = isFolder ? null : countWords(node.content);
+    const words = isFolder ? null : nodeWords(node);
 
     return (
       <li

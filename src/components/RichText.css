@@ -106,8 +106,15 @@
   margin: 0;
 }
 
-.rt .ProseMirror p.is-editor-empty:first-child::before {
-  content: attr(data-placeholder);
+/* Uzun bölümlerde ekran dışındaki bloklar çizilmez; çizildikleri boy hatırlanır (kaydırma zıplamaz). */
+.rt .ProseMirror > * {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 1.7em;
+}
+
+/* Yer tutucu: Placeholder eklentisi her işlemde belgenin tamamını dolaştığı için CSS ile çizilir. */
+.rt--empty .ProseMirror > p:first-child::before {
+  content: var(--rt-placeholder);
   float: left;
   height: 0;
   pointer-events: none;

@@ -3,7 +3,7 @@ import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import Binder from './components/Binder.jsx';
 // @ts-ignore
 import Editor from './components/Editor.jsx';
-import { appendInlineText, docToHtml, plainToHtml } from './components/RichText.jsx';
+import { appendInlineText, docToHtml, flushPendingEdits, plainToHtml } from './components/RichText.jsx';
 // @ts-ignore
 import Corkboard from './components/Corkboard.jsx';
 // @ts-ignore
@@ -65,7 +65,7 @@ import {
   VolumeX,
   Clock,
   BookOpen,
-  Map,
+  Map as MapIcon,
   Activity,
   PackageCheck,
   Zap,
@@ -185,7 +185,7 @@ const VIEW_TABS = [
   { id: 'outliner', label: 'Ana Hat', title: 'Ana hat (tablo görünümü)', icon: List },
   { id: 'timeline', label: 'Zaman', title: 'Zaman çizelgesi', icon: Clock },
   { id: 'codex', label: 'Evren', title: 'Karakterler ve evren', icon: BookOpen },
-  { id: 'map', label: 'Harita', title: 'Etkileşimli harita', icon: Map },
+  { id: 'map', label: 'Harita', title: 'Etkileşimli harita', icon: MapIcon },
 ] as const;
 
 const DARK_THEMES = ['dark', 'midnight-velvet', 'emerald-scholar'];
@@ -215,11 +215,38 @@ function readWebTree(): any[] | null {
 
 type SavePayload = { packagePath: string | null; name: string; tree: any[] };
 
+// Pakete başarıyla yazılmış belge düğümleri. Ağaç güncellemeleri değişen belgeyi yeni nesneyle değiştirdiği
+// için aynı nesne = değişmemiş içerik; bunların içeriği IPC'ye tekrar gönderilmez (büyük projede MB'larca veri).
+const savedDocNodes = new Map<string, WeakSet<object>>();
+
+function slimTree(nodes: any[], saved: WeakSet<object>): any[] {
+  return nodes.map((n) => {
+    if (n.type === 'doc' && saved.has(n)) {
+      const { content, contentHtml, ...rest } = n;
+      return { ...rest, keep: true };
+    }
+    return Array.isArray(n.children) ? { ...n, children: slimTree(n.children, saved) } : n;
+  });
+}
+
+function markSaved(nodes: any[], saved: WeakSet<object>) {
+  for (const n of nodes) {
+    if (n.type === 'doc') saved.add(n);
+    if (Array.isArray(n.children)) markSaved(n.children, saved);
+  }
+}
+
 // packagePath kayıt zamanlandığında yakalanır: proje değişse bile eski kayıt yeni pakete yazılmaz.
 async function saveProject({ packagePath, name, tree }: SavePayload) {
   if (packageMode()) {
     if (!packagePath) return { ok: false, error: 'Açık proje yok.' };
-    return desktopBridge().savePackage({ packagePath, name, tree });
+    const saved = savedDocNodes.get(packagePath) ?? new WeakSet<object>();
+    const res = await desktopBridge().savePackage({ packagePath, name, tree: slimTree(tree, saved) });
+    if (res?.ok) {
+      markSaved(tree, saved);
+      savedDocNodes.set(packagePath, saved);
+    }
+    return res;
   }
   window.localStorage.setItem(WEB_TREE_KEY, JSON.stringify(tree));
   return { ok: true };
@@ -261,9 +288,14 @@ export function App() {
     state: saveState,
     lastSavedAt,
     schedule: scheduleSave,
-    flush: flushSave,
+    flush: flushAutosave,
     isDirty,
   } = useAutosave(saveProject);
+  // Editörler değişikliği yazmaya ara verilince bildirir; kayıttan önce bekleyenler hemen bildirilir.
+  const flushSave = useCallback(() => {
+    flushPendingEdits();
+    return flushAutosave();
+  }, [flushAutosave]);
 
   // Bir proje yüklenene kadar kayıt kapalı; yoksa örnek ağaç gerçek bir projenin üzerine yazılır.
   const loadedRef = useRef(!packageMode());
@@ -549,6 +581,7 @@ export function App() {
   useEffect(() => {
     let closing = false;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      flushPendingEdits();
       if (closing || !isDirty()) return;
       e.preventDefault();
       e.returnValue = false as any;

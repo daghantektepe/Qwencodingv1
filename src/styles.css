@@ -24,6 +24,8 @@ button { cursor: pointer; }
   border-right: 1px solid var(--border);
   padding: var(--sp-4);
   overflow: auto;
+  /* Boyutu grid belirler; içerik değişiklikleri sayfanın geri kalanında yerleşim hesabı tetiklemesin. */
+  contain: strict;
 }
 
 .inspector {

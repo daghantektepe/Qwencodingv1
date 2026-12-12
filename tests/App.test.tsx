@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { App } from '../src/App';
 import { countTreeWords, countWords } from '../src/utils/count.js';
@@ -23,7 +23,8 @@ describe('OpenScriv MVP', () => {
       surface.editor.commands.setContent('<p>One <strong>two</strong> three four</p>', true);
     });
 
-    expect(screen.getByTestId('word-count')).toHaveTextContent('4 kelime');
+    // Değişiklik yazmaya ara verilince (300 ms) bildirilir.
+    await waitFor(() => expect(screen.getByTestId('word-count')).toHaveTextContent('4 kelime'));
   });
 
   it('counts words across the project tree', () => {

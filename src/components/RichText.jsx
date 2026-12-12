@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { useEditor, EditorContent } from '@tiptap/react';
+import { useEditor, useEditorState, EditorContent } from '@tiptap/react';
 import {
   Extension,
   createDocument,
@@ -10,7 +10,6 @@ import {
 } from '@tiptap/core';
 import { Fragment, Slice } from '@tiptap/pm/model';
 import StarterKit from '@tiptap/starter-kit';
-import Placeholder from '@tiptap/extension-placeholder';
 import {
   Bold,
   Italic,
@@ -144,6 +143,16 @@ const TOOLS = [
   { icon: Redo2, label: 'Yinele (Ctrl+Y)', run: (c) => c.redo(), can: (ed) => ed.can().redo() },
 ];
 
+// Uzun belgede getHTML/getText her tuşta yüzlerce ms sürer; değişiklik yazmaya ara verilince bildirilir.
+const EMIT_DELAY_MS = 300;
+// Henüz bildirilmemiş düzenlemesi olan editörler. Kayıt, proje değiştirme ve kapanıştan önce
+// flushPendingEdits() çağrılır; bildirim zinciri (onChange -> commit -> scheduleSave) senkron olduğu için
+// hemen ardından gelen kayıt son tuş vuruşlarını da içerir.
+const pendingEmits = new Set();
+export function flushPendingEdits() {
+  for (const emit of [...pendingEmits]) emit();
+}
+
 // Daktilo kaydırma: imlecin satırını kaydırma alanının dikey ortasına getirir.
 function centerCaret(editor, scroller) {
   if (!scroller) return;
@@ -172,9 +181,32 @@ export default function RichText({
   const live = useRef({});
   live.current = { doc, onChange, typewriter };
 
+  // Bekleyen düzenlemeyi hemen bildirir. Editör kendi temizliğinde yok edilmeden önce çalışsın diye
+  // unmount temizliği useEditor'dan önce tanımlı (React temizlikleri tanım sırasıyla çalıştırır).
+  const pending = useRef({ editor: null, timer: null, emit: null });
+  if (!pending.current.emit) {
+    pending.current.emit = () => {
+      const p = pending.current;
+      clearTimeout(p.timer);
+      p.timer = null;
+      pendingEmits.delete(p.emit);
+      const ed = p.editor;
+      p.editor = null;
+      const { doc: d, onChange: cb } = live.current;
+      if (!ed || ed.isDestroyed || !d || !cb) return;
+      const next = ed.getHTML();
+      lastHtmlRef.current = next;
+      cb(d.id, ed.getText({ blockSeparator: '\n' }), next);
+    };
+  }
+  useEffect(() => () => pending.current.emit(), []);
+
   const editor = useEditor({
-    extensions: [StarterKit, Placeholder.configure({ placeholder }), TabKey],
+    extensions: [StarterKit, TabKey],
     content: html,
+    // Her işlemde bileşenin tamamı yeniden çizilmesin; araç çubuğu useEditorState ile güncellenir.
+    shouldRerenderOnTransaction: false,
+    immediatelyRender: true,
     autofocus: autoFocus ? 'end' : false,
     editorProps: {
       attributes: {
@@ -187,12 +219,13 @@ export default function RichText({
       },
     },
     onUpdate: ({ editor: ed }) => {
-      const { doc: d, onChange: cb } = live.current;
-      if (!d || !cb) return;
-      const next = ed.getHTML();
-      lastHtmlRef.current = next;
-      cb(d.id, ed.getText({ blockSeparator: '\n' }), next);
+      const p = pending.current;
+      p.editor = ed;
+      pendingEmits.add(p.emit);
+      clearTimeout(p.timer);
+      p.timer = setTimeout(p.emit, EMIT_DELAY_MS);
     },
+    onBlur: () => pending.current.emit(),
     onSelectionUpdate: ({ editor: ed }) => {
       if (live.current.typewriter) centerCaret(ed, scrollRef.current);
     },
@@ -205,14 +238,34 @@ export default function RichText({
     editor.commands.setContent(html, false);
   }, [editor, html]);
 
+  // Yalnızca seçilen değerler değişince yeniden çizilir (seçim/biçim durumu ucuzdur, belge boyundan bağımsız).
+  const ui = useEditorState({
+    editor,
+    selector: ({ editor: ed }) => {
+      if (!ed) return { empty: true, active: [], enabled: [] };
+      return {
+        empty: ed.isEmpty,
+        active: toolbar ? TOOLS.map((t) => (t.active ? ed.isActive(...t.active) : false)) : [],
+        enabled: toolbar ? TOOLS.map((t) => (t.can ? t.can(ed) : true)) : [],
+      };
+    },
+    equalityFn: (a, b) =>
+      a.empty === b.empty &&
+      a.active.every((v, i) => v === b.active[i]) &&
+      a.enabled.every((v, i) => v === b.enabled[i]),
+  });
+
   return (
-    <div className="rt">
+    <div
+      className={`rt${ui?.empty ? ' rt--empty' : ''}`}
+      style={{ '--rt-placeholder': JSON.stringify(placeholder) }}
+    >
       {toolbar && editor && (
         <div className="rt__toolbar" role="toolbar" aria-label="Biçimlendirme">
           {TOOLS.map((t, i) => {
             if (t.divider) return <span key={`d${i}`} className="rt__divider" aria-hidden="true" />;
             const Icon = t.icon;
-            const active = t.active ? editor.isActive(...t.active) : false;
+            const active = Boolean(ui?.active[i]);
             return (
               <button
                 key={t.label}
@@ -221,7 +274,7 @@ export default function RichText({
                 title={t.label}
                 aria-label={t.label}
                 aria-pressed={t.active ? active : undefined}
-                disabled={t.can ? !t.can(editor) : false}
+                disabled={ui ? !ui.enabled[i] : false}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => t.run(editor.chain().focus()).run()}
               >

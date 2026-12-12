@@ -5,7 +5,15 @@ import { App } from '../src/App';
 const { buildMenuTemplate } = require('../electron/menuTemplate.cjs');
 
 const treeA = [
-  { id: 'folder-a', type: 'folder', title: 'Taslak', children: [{ id: 'doc-a', type: 'doc', title: 'A Bölüm', content: 'A' }] },
+  {
+    id: 'folder-a',
+    type: 'folder',
+    title: 'Taslak',
+    children: [
+      { id: 'doc-a', type: 'doc', title: 'A Bölüm', content: 'A' },
+      { id: 'doc-b', type: 'doc', title: 'B Bölüm', content: 'B' },
+    ],
+  },
 ];
 
 // Masaüstü köprüsü taklidi: menüden ve main süreçten gelen olaylar yakalanır.
@@ -16,7 +24,8 @@ function mountDesktop(savePackage: (p: any) => Promise<any>) {
       ok: true,
       packagePath,
       manifest: { id: packagePath, name: packagePath },
-      tree: packagePath === '/A.opscriv' ? treeA : [],
+      // IPC her okumada yeni nesneler döndürür (structured clone); taklit de öyle yapar.
+      tree: packagePath === '/A.opscriv' ? structuredClone(treeA) : [],
     })),
     savePackage: vi.fn(savePackage),
     pickDirectory: vi.fn(async () => ({ canceled: false, path: '/B.opscriv' })),
@@ -77,6 +86,28 @@ describe('Faz 0.7: pending saves on close and project switch', () => {
     await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.stringContaining('kaydedilemedi')));
     expect(api.readPackage).not.toHaveBeenCalledWith({ packagePath: '/B.opscriv' });
     expect(screen.getByLabelText('Metin editörü', { selector: '[role="textbox"]' })).toHaveTextContent('Kaydedilemeyen');
+  });
+});
+
+describe('Faz B: autosave sends only what changed', () => {
+  it('sends unchanged documents without their content once they have been saved', async () => {
+    const { api, listeners } = mountDesktop(async () => ({ ok: true }));
+    const docsOf = (call: number) => api.savePackage.mock.calls[call][0].tree[0].children;
+
+    await editActiveDoc('<p>Bir</p>');
+    await act(async () => { listeners['menu:action'](null, { action: 'file:save' }); });
+    await waitFor(() => expect(api.savePackage).toHaveBeenCalledTimes(1));
+    // İlk kayıt: hiçbir belge henüz bu oturumda yazılmadı, hepsi içerikle gider.
+    expect(docsOf(0).find((n: any) => n.id === 'doc-b')).toMatchObject({ content: 'B' });
+
+    await editActiveDoc('<p>İki</p>');
+    await act(async () => { listeners['menu:action'](null, { action: 'file:save' }); });
+    await waitFor(() => expect(api.savePackage).toHaveBeenCalledTimes(2));
+    const second = docsOf(1);
+    expect(second.find((n: any) => n.id === 'doc-a')).toMatchObject({ content: 'İki' });
+    const b = second.find((n: any) => n.id === 'doc-b');
+    expect(b).toMatchObject({ id: 'doc-b', title: 'B Bölüm', keep: true });
+    expect(b).not.toHaveProperty('content');
   });
 });
 

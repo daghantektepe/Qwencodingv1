@@ -67,8 +67,10 @@ function splitTree(tree) {
   const docs = [];
   const strip = (nodes) =>
     (nodes || []).map((n) => {
-      const { content, contentHtml, children, ...rest } = n;
-      if (isDocNode(n)) docs.push({ id: n.id, content: content ?? '', contentHtml });
+      // keep: renderer bu belgeyi son başarılı kayıttan beri değiştirmedi ve içeriğini göndermedi;
+      // diskteki dosyası olduğu gibi kalır.
+      const { content, contentHtml, children, keep, ...rest } = n;
+      if (isDocNode(n) && !keep) docs.push({ id: n.id, content: content ?? '', contentHtml });
       return Array.isArray(children) ? { ...rest, children: strip(children) } : rest;
     });
   return { binder: strip(tree), docs };

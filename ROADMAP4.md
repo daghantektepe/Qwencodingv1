@@ -131,6 +131,30 @@ Her fazın ölçülebilir bir kabul ölçütü var. Ölçütler gerçek pencered
 - Renderer belleği <250 MB.
 - Soğuk açılış <1,5 s.
 
+**Faz B durumu (12 Aralık 2026): İlk tur tamamlandı.** Ölçümler gerçek pencerede, 300 belgelik ve yaklaşık 404 bin kelimelik bir projede yapıldı. Değerler tuşa basıştan boyamaya kadar geçen süre, p50 / p95:
+
+| Senaryo | Önce | Sonra |
+|---|---|---|
+| 300 belgelik projede küçük belge | 175 / 240 ms | 5–8 / 7–15 ms ✅ |
+| 150 bin kelimelik belge | 282 / 456 ms | 9–19 / 14,5–25 ms ⚠️ (ekrana göre değişiyor) |
+| Renderer belleği | 463 MB | 274–316 MB |
+
+**Yapılanlar:**
+- **Editör:** Belgeyi her tuşta `getHTML` ve `getText` ile seri hâle getirmiyor. Değişikliği yazmaya 300 ms ara verilince, editörden çıkınca ya da editör kapanınca bildiriyor. Kayıt, proje değiştirme ve kapanış öncesinde `flushPendingEdits()` bekleyen düzenlemeleri boşaltıyor.
+- **Editör (TipTap):** `useEditor` artık her işlemde bileşenin tamamını yeniden çizmiyor; araç çubuğu `useEditorState` ile güncelleniyor. Placeholder eklentisi kaldırıldı ve yer tutucu CSS ile çiziliyor. Ekran dışındaki bloklarda `content-visibility: auto` kullanılıyor.
+- **Binder ve paneller:** Binder kelime sayısını düğüm nesnesine göre önbelleğe alıyor. Sidebar ve Inspector `contain: strict` ile yalıtıldı.
+- **Otomatik kayıt:** Son başarılı kayıttan beri değişmeyen belgeler içeriksiz, `keep: true` işaretiyle gönderiliyor; ana süreç bu belgelerin dosyalarına dokunmuyor.
+- **Testler:** 5 yeni test eklendi: gecikmeli bildirim, flush, bileşen kapanırken bildirim, kısmi kayıt (arayüz tarafı) ve `keep` (ana süreç tarafı).
+
+**Kalanlar:**
+- 150 bin kelimelik belgede p95 değerini 16 ms'nin altına indirmek: Harici ekranda yerleşim hesabı tuş başına 7 ms.
+- Bellek <250 MB.
+- Aramanın Worker'a ya da FTS indeksine taşınması.
+- Paket yazımının paralelleştirilmesi.
+- Görünümlerin ihtiyaç anında yüklenmesi (`lazy()`).
+- Editör odaktayken menü kısayoluyla başlatılan işlemler, son 300 ms'lik düzenlemeyi görmeyebilir.
+- Artık kullanılmayan `@tiptap/extension-placeholder` bağımlılığı kaldırılmalı.
+
 ### Faz C — Herkesin beklediği özellikler
 1. Binder'da sürükle-bırak, yeniden adlandırma, çöp kutusu ve yeni belgenin seçili klasöre eklenip otomatik açılması.
 2. **Gerçek dışa aktarma:** Biçimi koruyarak DOCX, EPUB 3 ve PDF; baskı önizlemesi. Kullanılacak kütüphane için bkz. karar 3.

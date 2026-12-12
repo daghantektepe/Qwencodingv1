@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../../src/App';
-import { appendInlineText, htmlForPlainEdit } from '../../src/components/RichText.jsx';
+import { appendInlineText, flushPendingEdits, htmlForPlainEdit } from '../../src/components/RichText.jsx';
 
 // Faz 0.4: sürüm geri yükleme, paragraf geri alma, not defteri ve eş anlamlı ekleme biçimi korumalı.
 
@@ -11,7 +11,13 @@ Element.prototype.scrollIntoView ??= () => {};
 
 type Surface = HTMLElement & { editor: any };
 const surface = () => screen.getByLabelText('Metin editörü', { selector: '[role="textbox"]' }) as Surface;
-const setHtml = (html: string) => act(() => { surface().editor.commands.setContent(html, true); });
+// Editör değişikliği yazmaya ara verilince bildirir; kullanıcı başka bir düğmeye geçerken editör odağı
+// kaybedip bekleyeni bildirir. Burada editör hiç odaklanmadığından bu an flushPendingEdits ile temsil edilir.
+const setHtml = (html: string) =>
+  act(() => {
+    surface().editor.commands.setContent(html, true);
+    flushPendingEdits();
+  });
 const editorHtml = () => surface().editor.getHTML();
 
 describe('düz metin düzenlemesini zengin metne uygulama', () => {

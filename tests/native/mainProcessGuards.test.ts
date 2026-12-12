@@ -345,6 +345,31 @@ describe('0.9 Yol güvenliği', () => {
     expect(fs.readFileSync(path.join(read.packagePath, 'docs', 'doc-1.md'), 'utf8')).toBe('İkinci');
   });
 
+  it('keep işaretli (içeriği gönderilmeyen) belgenin dosyasına dokunmaz, binder sırasını yine yazar', async () => {
+    const invoke = registerProject();
+    const created = await invoke('project:create-package', {
+      parentDir: tmpDir,
+      projectName: 'Kısmi',
+      initialTree: [
+        { id: 'doc-1', type: 'doc', title: 'Bir', content: 'Değişmedi' },
+        { id: 'doc-2', type: 'doc', title: 'İki', content: 'Eski' },
+      ],
+    });
+    const tree = [
+      { id: 'doc-2', type: 'doc', title: 'İki', content: 'Yeni' },
+      { id: 'doc-1', type: 'doc', title: 'Bir', keep: true },
+    ];
+    expect((await invoke('project:save-package', { packagePath: created.packagePath, tree })).ok).toBe(true);
+    const docs = path.join(created.packagePath, 'docs');
+    expect(fs.readFileSync(path.join(docs, 'doc-1.md'), 'utf8')).toBe('Değişmedi');
+    expect(fs.readFileSync(path.join(docs, 'doc-2.md'), 'utf8')).toBe('Yeni');
+    const binder = JSON.parse(fs.readFileSync(path.join(created.packagePath, 'binder.json'), 'utf8'));
+    expect(binder.map((n: any) => n.id)).toEqual(['doc-2', 'doc-1']);
+    expect(binder.some((n: any) => 'keep' in n)).toBe(false);
+    const read = await invoke('project:read-package', { packagePath: created.packagePath });
+    expect(read.tree.find((n: any) => n.id === 'doc-1').content).toBe('Değişmedi');
+  });
+
   it('pano görseli yalnızca açılmış pakete yazılır', async () => {
     const { saveClipboardImageAsset } = load('clipboardIpc.cjs');
     const stranger = path.join(tmpDir, 'stranger');
