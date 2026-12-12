@@ -8,3 +8,6 @@ release-builds/
 __pycache__/
 *.pyc
 
+
+# Claude Code worktrees
+.claude/worktrees/
