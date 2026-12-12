@@ -15,11 +15,29 @@ import './CompileDialog.css';
  *   onCompile: (options) => void|Promise   — derleme tetikleme
  */
 
+// Dışa aktarıcılar (docx, jszip) yalnızca derlerken yüklenir; liste burada sabit tutulur.
 const FORMATS = [
-  { id: 'txt', label: 'Düz Metin (.txt)' },
-  { id: 'md', label: 'Markdown (.md)' },
-  { id: 'html', label: 'HTML (.html)' },
+  { id: 'docx', label: 'Word (.docx)', ext: 'docx', filter: 'Word Belgesi' },
+  { id: 'epub', label: 'E-kitap (.epub)', ext: 'epub', filter: 'EPUB E-kitap' },
+  { id: 'pdf', label: 'Baskı PDF (6×9 inç)', ext: 'pdf', filter: 'PDF' },
+  { id: 'md', label: 'Markdown (.md)', ext: 'md', filter: 'Markdown' },
+  { id: 'html', label: 'Web sayfası (.html)', ext: 'html', filter: 'HTML' },
+  { id: 'txt', label: 'Düz metin (.txt)', ext: 'txt', filter: 'Metin' },
 ];
+
+async function buildExport(format, tree, scopeId, projectName, projectId) {
+  const x = await import('../services/export/manuscript.ts');
+  const chapters = x.collectChapters(tree, scopeId);
+  if (!chapters.length) throw new Error('Derlenecek doküman bulunamadı.');
+  const content =
+    format === 'docx' ? await x.toDocx(projectName, chapters)
+    : format === 'epub' ? await x.toEpub(projectName, chapters, { id: projectId, modified: new Date().toISOString().replace(/\.\d+Z$/, 'Z') })
+    : format === 'pdf' ? x.bookBodyHtml(chapters)
+    : format === 'md' ? x.toMarkdown(projectName, chapters)
+    : format === 'html' ? x.toHtml(projectName, chapters)
+    : x.toText(projectName, chapters);
+  return { content, count: chapters.length, fileName: x.exportFileName(projectName, FORMATS.find((f) => f.id === format).ext) };
+}
 
 function collectScopeOptions(tree) {
   const options = [{ id: 'all', label: 'Tüm Proje' }];
@@ -34,8 +52,10 @@ function collectScopeOptions(tree) {
 }
 
 export default function CompileDialog({ open, onClose, tree, onCompile, projectId = 'default', projectName = 'OpenScriv Projesi' }) {
-  const [format, setFormat] = useState('md');
-  const [scopeId, setScopeId] = useState('all');
+  const [format, setFormat] = useState('docx');
+  // Varsayılan kapsam taslak klasörü (araştırma/notlar kitaba girmesin); yoksa tüm proje.
+  const draftId = (tree || []).find((n) => n.type === 'folder' && /taslak|manuscript|draft/i.test(n.title || ''))?.id;
+  const [scopeId, setScopeId] = useState(draftId || 'all');
   const [busy, setBusy] = useState(false);
   // { ok: boolean, message: string } | null
   const [result, setResult] = useState(null);
@@ -58,27 +78,18 @@ export default function CompileDialog({ open, onClose, tree, onCompile, projectI
         return;
       }
       const api = typeof window !== 'undefined' ? (window.electronAPI || window.api) : null;
-      if (!api?.compileRun || !api.saveCompiledFile) {
+      if (!api?.saveCompiledFile || !api?.invoke) {
         setResult({ ok: false, message: 'Derleme yalnızca masaüstü uygulamasında kullanılabilir.' });
         return;
       }
-      const mappedFormat = format === 'md' ? 'markdown' : format === 'txt' ? 'plain' : format;
-      const docIds = scopeId && scopeId !== 'all' ? [scopeId] : undefined;
-      const res = await api.compileRun({
-        projectId,
-        tree,
-        docIds,
-        format: mappedFormat,
-        projectName,
-      });
-      if (!res?.ok) throw new Error(res?.error || 'Derleme başarısız.');
-      const saved = await api.saveCompiledFile({
-        content: res.compiled.content,
-        fileName: res.compiled.fileName,
-      });
+      const built = await buildExport(format, tree || [], scopeId, projectName, projectId);
+      const fmt = FORMATS.find((f) => f.id === format);
+      const saved = format === 'pdf'
+        ? await api.invoke('pdf:print-vector', { htmlContent: built.content, presetKey: 'novel6x9', targetPath: built.fileName })
+        : await api.saveCompiledFile({ content: built.content, fileName: built.fileName, filterName: fmt.filter, extensions: [fmt.ext] });
       if (saved?.canceled) return;
       if (!saved?.ok) throw new Error(saved?.error || 'Dosya kaydedilemedi.');
-      setResult({ ok: true, message: `✓ ${res.compiled.docCount} doküman derlendi: ${saved.path}` });
+      setResult({ ok: true, message: `✓ ${built.count} doküman derlendi: ${saved.path}` });
     } catch (err) {
       setResult({ ok: false, message: err.message || 'Derleme başarısız.' });
     } finally {

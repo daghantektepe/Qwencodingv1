@@ -83,7 +83,6 @@ const ALLOWED_INVOKE_CHANNELS = new Set([
   'snapshot-list',
   'snapshot-load',
   'snapshot-delete',
-  'compile:run',
   'save-compiled-file',
   'backup:mark-dirty',
   'backup:create',
@@ -147,7 +146,6 @@ const secureBridge = {
   listSnapshots: (p) => ipcRenderer.invoke('snapshot-list', p),
   loadSnapshot: (p) => ipcRenderer.invoke('snapshot-load', p),
   deleteSnapshot: (p) => ipcRenderer.invoke('snapshot-delete', p),
-  compileRun: (p) => ipcRenderer.invoke('compile:run', p),
   saveCompiledFile: (p) => ipcRenderer.invoke('save-compiled-file', p),
 
   // .opscriv proje paketleri

@@ -41,8 +41,11 @@ async function renderHtmlToVectorPdf(htmlContent, presetKey = 'novel6x9', option
     show: false,
     width: 800,
     height: 1000,
+    // Kullanıcı içeriği yüklenir: betik çalışmaz, süreç sandbox'ta (SEC-7).
     webPreferences: {
-      sandbox: false,
+      sandbox: true,
+      javascript: false,
+      contextIsolation: true,
     },
   });
 
@@ -64,10 +67,16 @@ async function renderHtmlToVectorPdf(htmlContent, presetKey = 'novel6x9', option
               color: #111;
               margin: 0;
             }
-            h1 { font-size: 18pt; text-align: center; margin-top: 2in; margin-bottom: 0.5in; page-break-before: always; }
-            h1:first-of-type { margin-top: 1in; page-break-before: avoid; }
-            p { text-indent: 1.5em; margin: 0 0 0.5em 0; text-align: justify; }
-            .chapter-title { text-align: center; font-weight: bold; }
+            /* Her bölüm yeni sayfada başlar (ilki hariç). */
+            .chapter { break-before: page; }
+            .chapter:first-of-type { break-before: avoid; }
+            h1 { font-size: 18pt; text-align: center; font-weight: normal; margin: 1.5in 0 0.5in; }
+            h2, h3 { font-size: 12pt; text-align: center; margin: 1.2em 0 0.6em; }
+            p { text-indent: 1.5em; margin: 0; text-align: justify; }
+            h1 + p, h2 + p, h3 + p, blockquote p, hr + p { text-indent: 0; }
+            blockquote { margin: 0.8em 2em; font-style: italic; }
+            hr { border: none; text-align: center; margin: 1em 0; }
+            hr::after { content: '* * *'; letter-spacing: 0.4em; }
           </style>
         </head>
         <body>
