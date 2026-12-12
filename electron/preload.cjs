@@ -8,14 +8,12 @@ const { contextBridge, ipcRenderer } = require('electron');
 // Renderer'ın invoke edebileceği izinli kanallar
 const ALLOWED_INVOKE_CHANNELS = new Set([
   // Window & Multi-Window
-  'window:minimize',
   'window:maximize',
-  'window:toggle-maximize',
-  'window:close',
   'app:close-ready',
-  'window:is-maximized',
   'window:get-state',
   'window:get-platform',
+  'window:set-titlebar-overlay',
+  'window:show-app-menu',
   'window:open-detached',
   'window:close-detached',
   'window:get-open-detached',

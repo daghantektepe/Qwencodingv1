@@ -1,136 +1,109 @@
 /**
- * Custom Frameless Titlebar & Drag HUD Styles
- * Phase 103: Çerçevesiz Özel Başlık Çubuğu ve Pencere Kontrolleri
+ * Sayfa içi başlık çubuğu (UX-13).
+ * Windows'ta küçült/büyüt/kapat düğmeleri işletim sistemi tarafından sağ üste çizilir
+ * (titleBarOverlay); renkleri theme.js aynı --bg-header / --text-primary değerleriyle eşler.
+ * Yükseklik electron/main.cjs TITLEBAR_HEIGHT ile aynı olmalı.
  */
 
+:root {
+  --titlebar-height: 38px;
+}
+
 .custom-titlebar {
-  height: 38px;
-  background-color: var(--color-sidebar-bg, #2d241e);
-  color: #e6dfd5;
+  flex: 0 0 auto;
+  height: var(--titlebar-height);
+  box-sizing: border-box;
+  background-color: var(--bg-header, #ece8dd);
+  color: var(--text-primary, #2f2b24);
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 12px;
   padding: 0 12px;
+  /* Pencere kontrollerinin kapladığı alanı boş bırak (Window Controls Overlay). */
+  padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px);
   font-size: 12px;
   font-weight: 500;
   user-select: none;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.25);
+  border-bottom: 1px solid var(--border, #ddd6c8);
   -webkit-app-region: drag;
   z-index: 9999;
   position: relative;
-  transition: background-color 0.2s ease;
 }
 
-.custom-titlebar.mac-mode {
-  padding-left: 78px; /* Traffic light boşluğu */
+/* macOS: hiddenInset trafik ışıkları solda */
+.custom-titlebar.platform-darwin {
+  padding-left: 78px;
 }
 
-.titlebar-drag-region {
-  flex: 1;
-  display: flex;
+/* Etkileşimli alt öğeler pencereyi sürüklememeli. */
+.custom-titlebar :is(button, a, input, select, textarea) {
+  -webkit-app-region: no-drag;
+}
+
+.titlebar-menu-btn {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 100%;
-  cursor: grab;
+  width: 30px;
+  height: 28px;
+  margin-left: -6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.titlebar-menu-btn:hover,
+.titlebar-menu-btn:focus-visible {
+  background: var(--bg-hover, #efeadf);
 }
 
 .titlebar-brand {
   display: flex;
   align-items: center;
   gap: 8px;
-  -webkit-app-region: no-drag;
+  flex: 0 0 auto;
+}
+
+.titlebar-drag-region {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
 }
 
 .titlebar-icon {
   width: 16px;
   height: 16px;
-  color: #d4a373;
+  color: var(--accent, #7a6c4f);
 }
 
 .titlebar-title-text {
   font-family: inherit;
   font-weight: 600;
   letter-spacing: 0.3px;
-  color: #f7ede2;
 }
 
 .titlebar-dirty-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background-color: #e76f51;
+  background-color: var(--danger, #9c3a3a);
   display: inline-block;
   margin-left: 6px;
-  box-shadow: 0 0 6px rgba(231, 111, 81, 0.6);
 }
 
 .titlebar-doc-badge {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--bg-hover, #efeadf);
   padding: 2px 8px;
   border-radius: 10px;
   font-size: 11px;
-  color: #ccd5ae;
-  margin-left: 8px;
-}
-
-.titlebar-controls {
-  display: flex;
-  align-items: center;
-  height: 100%;
-  -webkit-app-region: no-drag;
-}
-
-.titlebar-btn {
-  width: 44px;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: none;
-  color: #d5c7b6;
-  cursor: pointer;
-  outline: none;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-
-.titlebar-btn:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
-}
-
-.titlebar-btn.close:hover {
-  background: #e63946;
-  color: #ffffff;
-}
-
-.titlebar-btn:active {
-  background: rgba(255, 255, 255, 0.2);
-}
-
-/* macOS Traffic lights simulation */
-.mac-traffic-lights {
-  position: absolute;
-  left: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  display: flex;
-  gap: 8px;
-  -webkit-app-region: no-drag;
-}
-
-.traffic-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  cursor: pointer;
-  border: 1px solid rgba(0, 0, 0, 0.15);
-}
-
-.traffic-dot.close { background-color: #ff5f56; }
-.traffic-dot.minimize { background-color: #ffbd2e; }
-.traffic-dot.maximize { background-color: #27c93f; }
-
-.traffic-dot:hover {
-  filter: brightness(0.9);
+  color: var(--text-secondary, #6b6455);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

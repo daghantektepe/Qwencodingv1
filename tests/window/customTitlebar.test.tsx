@@ -1,20 +1,17 @@
 /**
- * Tests for Custom Frameless Titlebar & Window Controls
- * Phase 103: Çerçevesiz Özel Başlık Çubuğu ve Pencere Kontrolleri
+ * Tests for the in-page titlebar (window buttons are drawn by the OS, UX-13)
  */
 
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { CustomTitlebar } from '../../src/components/Window/CustomTitlebar';
 
-describe('Phase 103: Custom Frameless Titlebar & Drag HUD', () => {
+describe('In-page titlebar', () => {
   beforeEach(() => {
     window.electronAPI = {
       invoke: vi.fn(async (channel: string) => {
         if (channel === 'window:get-platform') return { platform: 'win32' };
-        if (channel === 'window:is-maximized') return { isMaximized: false };
-        if (channel === 'window:toggle-maximize') return { ok: true, isMaximized: true };
         return { ok: true };
       }),
     } as any;
@@ -42,43 +39,61 @@ describe('Phase 103: Custom Frameless Titlebar & Drag HUD', () => {
     expect(screen.getByTestId('titlebar-dirty-dot')).toBeInTheDocument();
   });
 
-  it('handles window minimize click', () => {
-    const onMinimizeMock = vi.fn();
-    render(<CustomTitlebar onMinimize={onMinimizeMock} />);
+  it('leaves window buttons to the OS: only the app-menu button on Windows', () => {
+    render(<CustomTitlebar projectName="OpenScriv" overridePlatform="win32" />);
 
-    const minBtn = screen.getByTestId('titlebar-btn-minimize');
-    fireEvent.click(minBtn);
-
-    expect(onMinimizeMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('titlebar-drag-region')).toBeInTheDocument();
+    const buttons = screen.getByTestId('custom-titlebar').querySelectorAll('button');
+    expect([...buttons].map((b) => b.getAttribute('aria-label'))).toEqual(['Uygulama menüsü']);
+    expect(screen.queryByLabelText('Kapat')).not.toBeInTheDocument();
   });
 
-  it('handles window toggle maximize click and double click on drag region', () => {
-    const onMaxMock = vi.fn();
-    render(<CustomTitlebar onMaximize={onMaxMock} />);
-
-    const maxBtn = screen.getByTestId('titlebar-btn-maximize');
-    fireEvent.click(maxBtn);
-    expect(onMaxMock).toHaveBeenCalledTimes(1);
-
-    const dragRegion = screen.getByTestId('titlebar-drag-region');
-    fireEvent.doubleClick(dragRegion);
-    expect(onMaxMock).toHaveBeenCalledTimes(2);
-  });
-
-  it('handles window close click', () => {
-    const onCloseMock = vi.fn();
-    render(<CustomTitlebar onClose={onCloseMock} />);
-
-    const closeBtn = screen.getByTestId('titlebar-btn-close');
-    fireEvent.click(closeBtn);
-
-    expect(onCloseMock).toHaveBeenCalledTimes(1);
-  });
-
-  it('adapts to macOS appearance with traffic lights when platform is darwin', () => {
+  it('reserves room for macOS traffic lights and has no in-page buttons on darwin', () => {
     render(<CustomTitlebar overridePlatform="darwin" />);
 
-    expect(screen.getByTestId('mac-traffic-lights')).toBeInTheDocument();
-    expect(screen.queryByTestId('titlebar-controls')).not.toBeInTheDocument();
+    expect(screen.getByTestId('custom-titlebar')).toHaveClass('platform-darwin');
+    expect(screen.getByTestId('custom-titlebar').querySelectorAll('button')).toHaveLength(0);
+  });
+
+  it('opens the app menu from the button and from a lone Alt press, not from Alt+key', () => {
+    render(<CustomTitlebar overridePlatform="win32" />);
+    const invoke = window.electronAPI!.invoke as any;
+    const menuCalls = () => invoke.mock.calls.filter((c: any[]) => c[0] === 'window:show-app-menu').length;
+
+    fireEvent.click(screen.getByTestId('titlebar-menu-btn'));
+    expect(menuCalls()).toBe(1);
+
+    fireEvent.keyDown(window, { key: 'Alt' });
+    fireEvent.keyUp(window, { key: 'Alt' });
+    expect(menuCalls()).toBe(2);
+
+    fireEvent.keyDown(window, { key: 'Alt' });
+    fireEvent.keyDown(window, { key: 'Tab', altKey: true });
+    fireEvent.keyUp(window, { key: 'Alt' });
+    expect(menuCalls()).toBe(2);
+  });
+
+  it('picks up the platform from the main process', async () => {
+    (window.electronAPI!.invoke as any).mockImplementation(async (channel: string) =>
+      channel === 'window:get-platform' ? { platform: 'linux' } : { ok: true });
+    render(<CustomTitlebar />);
+
+    await waitFor(() => expect(screen.getByTestId('custom-titlebar')).toHaveClass('platform-linux'));
+  });
+});
+
+describe('Window button colours follow the app theme', () => {
+  it('applyTheme sends the header/text colours of the theme to the main process', async () => {
+    // theme.js has no type declarations; a non-literal specifier keeps this file type-clean.
+    const { applyTheme, THEMES } = await import('../../src/theme.js' as string);
+    const invoke = vi.fn(async () => ({ ok: true }));
+    window.electronAPI = { invoke } as any;
+
+    applyTheme('midnight-velvet');
+
+    expect(invoke).toHaveBeenCalledWith('window:set-titlebar-overlay', {
+      color: THEMES['midnight-velvet']['--bg-header'],
+      symbolColor: THEMES['midnight-velvet']['--text-primary'],
+    });
   });
 });

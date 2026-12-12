@@ -548,7 +548,7 @@ export function CodexManager() {
                     className="w-7 h-7 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0"
                     style={{ backgroundColor: character.color }}
                   >
-                    {character.name.charAt(0).toUpperCase()}
+                    {character.name.charAt(0).toLocaleUpperCase('tr-TR')}
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-medium text-gray-900 truncate">
@@ -623,7 +623,7 @@ export function CodexManager() {
                 className="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold"
                 style={{ backgroundColor: selectedCharacter.color }}
               >
-                {selectedCharacter.name.charAt(0).toUpperCase()}
+                {selectedCharacter.name.charAt(0).toLocaleUpperCase('tr-TR')}
               </div>
               <div>
                 <div className="font-semibold text-sm text-gray-900">
@@ -743,7 +743,7 @@ export function CodexManager() {
                         className="w-5 h-5 rounded-full flex items-center justify-center text-white text-[8px] font-bold flex-shrink-0"
                         style={{ backgroundColor: other?.color || '#9CA3AF' }}
                       >
-                        {other?.name.charAt(0).toUpperCase() || '?'}
+                        {other?.name.charAt(0).toLocaleUpperCase('tr-TR') || '?'}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="text-xs font-medium text-gray-700 truncate">

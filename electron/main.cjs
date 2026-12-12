@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs/promises');
 
@@ -61,6 +61,12 @@ async function ensureDir(dirPath) {
   await fs.mkdir(dirPath, { recursive: true });
 }
 
+// Sayfa içi başlık çubuğunun yüksekliği (src/styles/titlebar.css --titlebar-height ile aynı).
+const TITLEBAR_HEIGHT = 38;
+// Varsayılan tema (oxford-sepia) --bg-header / --text-primary; renderer yüklenince kendi temasını yollar.
+const TITLEBAR_OVERLAY_DEFAULT = { color: '#ece8dd', symbolColor: '#2f2b24' };
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
 function createWindow() {
   const isDev = process.env.NODE_ENV === 'development' || Boolean(process.env.VITE_DEV_SERVER_URL);
   const isDebug = isDev || process.env.OPENSCRIV_DEBUG === '1' || process.argv.includes('--debug');
@@ -84,7 +90,18 @@ function createWindow() {
       nodeIntegration: false,
       sandbox: true,
     },
-    titleBarStyle: 'default',
+    // Tek pencere çerçevesi (UX-13): Windows'ta küçült/büyüt/kapat düğmelerini
+    // işletim sistemi sayfanın başlık çubuğunun üzerine çizer; renkler temayla
+    // 'window:set-titlebar-overlay' üzerinden güncellenir. Bu modda Windows yerel menü
+    // çubuğunu hiç çizmez; menü başlık çubuğundaki düğme ya da Alt ile açılır
+    // ('window:show-app-menu'), kısayollar uygulama menüsünden çalışmaya devam eder.
+    // Linux'ta yerel çerçeve kalır ve menü çubuğu Alt ile görünür.
+    autoHideMenuBar: process.platform !== 'darwin',
+    ...(process.platform === 'win32'
+      ? { titleBarStyle: 'hidden', titleBarOverlay: { ...TITLEBAR_OVERLAY_DEFAULT, height: TITLEBAR_HEIGHT } }
+      : process.platform === 'darwin'
+        ? { titleBarStyle: 'hiddenInset' }
+        : {}),
   });
 
   if (winState.isMaximized) {
@@ -392,31 +409,31 @@ app.whenReady().then(() => {
     console.error('[main] multiWindowManager.cjs yuklenemedi:', err);
   }
 
-  // 7) Çerçevesiz Özel Başlık Çubuğu ve Pencere Kontrolleri (Faz 103)
-  ipcMain.handle('window:minimize', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.minimize();
-    return { ok: true };
-  });
-
-  ipcMain.handle('window:toggle-maximize', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      if (mainWindow.isMaximized()) {
-        mainWindow.unmaximize();
-      } else {
-        mainWindow.maximize();
-      }
-      return { ok: true, isMaximized: mainWindow.isMaximized() };
+  // 7) Pencere çerçevesi: Windows başlık çubuğu düğmelerinin renklerini temaya uydur (UX-13)
+  ipcMain.handle('window:set-titlebar-overlay', (event, colors) => {
+    const { color, symbolColor } = colors || {};
+    if (!HEX_COLOR.test(String(color)) || !HEX_COLOR.test(String(symbolColor))) {
+      return { ok: false, error: 'color ve symbolColor #rrggbb olmalıdır.' };
     }
-    return { ok: false, isMaximized: false };
-  });
-
-  ipcMain.handle('window:close', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close();
+    // Yalnızca titleBarOverlay ile açılan ana pencere (Windows) bu çağrıyı destekler.
+    if (process.platform !== 'win32' || !mainWindow || mainWindow.isDestroyed()
+      || event.sender !== mainWindow.webContents) {
+      return { ok: false, error: 'Bu pencerede başlık çubuğu katmanı yok.' };
+    }
+    mainWindow.setTitleBarOverlay({ color, symbolColor, height: TITLEBAR_HEIGHT });
     return { ok: true };
   });
 
-  ipcMain.handle('window:is-maximized', () => {
-    return { isMaximized: mainWindow ? mainWindow.isMaximized() : false };
+  // Gizli başlık çubuğunda yerel menü çubuğu yok: uygulama menüsünü açılır menü olarak göster.
+  ipcMain.handle('window:show-app-menu', (event, pos) => {
+    const menu = Menu.getApplicationMenu();
+    if (!menu || !mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) {
+      return { ok: false };
+    }
+    const x = Math.round(Number(pos?.x) || 0);
+    const y = Math.round(Number(pos?.y) || TITLEBAR_HEIGHT);
+    menu.popup({ window: mainWindow, x, y });
+    return { ok: true };
   });
 
   ipcMain.handle('window:get-platform', () => {

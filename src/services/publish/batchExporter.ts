@@ -69,7 +69,7 @@ export class BatchExporterService {
     }
 
     // Default TXT
-    let txt = `${cfg.projectName.toUpperCase()}\nYazar: ${cfg.authorName}\n=========================================\n\n`;
+    let txt = `${cfg.projectName.toLocaleUpperCase('tr-TR')}\nYazar: ${cfg.authorName}\n=========================================\n\n`;
     documents.forEach((d) => {
       txt += `\n[ ${d.title} ]\n-----------------------------------------\n${d.content || ''}\n\n`;
     });

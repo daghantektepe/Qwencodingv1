@@ -283,6 +283,11 @@ export function applyTheme(themeId, { focusMode = false } = {}) {
   // Electron pencere başlığı/arka planı için meta ipucu
   const isDark = themeId === 'dark' || themeId === 'midnight-velvet' || themeId === 'emerald-scholar';
   root.style.colorScheme = isDark ? 'dark' : 'light';
+  // Windows'ta işletim sisteminin çizdiği pencere düğmelerini başlık çubuğu rengine uydur.
+  window.electronAPI?.invoke?.('window:set-titlebar-overlay', {
+    color: tokens['--bg-header'],
+    symbolColor: tokens['--text-primary'],
+  })?.catch?.((err) => console.warn('[theme] başlık çubuğu rengi güncellenemedi:', err));
 }
 
 // ---------------------------------------------------------------------------

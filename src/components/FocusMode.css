@@ -5,7 +5,8 @@
 
 .focusmode {
   position: fixed;
-  inset: 0;
+  /* Başlık çubuğunun ve pencere düğmelerinin altında başla: "Çık" asla Kapat'ın altında kalmaz (UX-02). */
+  inset: var(--titlebar-height, 0px) 0 0 0;
   z-index: 70;
   display: flex;
   flex-direction: column;

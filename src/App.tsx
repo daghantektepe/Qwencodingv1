@@ -908,7 +908,7 @@ export function App() {
         projectName={project.name || 'OpenScriv Projesi'}
         activeDocTitle={activeDoc?.title}
       />
-      <div className="app" style={{ flex: 1, height: 'calc(100vh - 38px)' }}>
+      <div className="app" style={{ flex: 1, height: 'calc(100vh - var(--titlebar-height))' }}>
         {/* Sol Panel: Proje Ağacı */}
       <aside className="sidebar" aria-label="Proje ağacı">
         <div className="brand">

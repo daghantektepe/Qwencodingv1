@@ -92,7 +92,7 @@ const RelationshipGraph: React.FC<RelationshipGraphProps> = ({
       ctx.font = 'bold 11px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(node.name.slice(0, 2).toUpperCase(), node.x, node.y);
+      ctx.fillText(node.name.slice(0, 2).toLocaleUpperCase('tr-TR'), node.x, node.y);
 
       // Label below node
       ctx.fillStyle = '#1E293B';
