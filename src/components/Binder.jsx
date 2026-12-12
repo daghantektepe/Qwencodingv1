@@ -303,11 +303,12 @@ export default function Binder({
                 <button
                   type="button"
                   className="binder-action-btn binder-action-btn--danger"
-                  title="Sil"
+                  title="Sil (Çöp Kutusu'na taşır)"
                   aria-label={`${node.title} sil`}
                   onClick={(e) => {
                     e.stopPropagation();
-                    if (window.confirm(`"${node.title}" silinsin mi?`)) onDeleteNode(node.id);
+                    // Onay, kalıcı silmede (Çöp Kutusu'ndan) çağıran tarafından istenir.
+                    onDeleteNode(node.id);
                   }}
                 >
                   🗑

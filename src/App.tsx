@@ -45,6 +45,8 @@ import {
 // @ts-ignore
 import { useProjectState, DEFAULT_METADATA } from './state/project.js';
 // @ts-ignore
+import { findParentId, isInTrash, withoutTrash } from './state/tree.js';
+// @ts-ignore
 import { countWords } from './utils/count.js';
 import { Palette, StickyNote, FolderOpen } from 'lucide-react';
 
@@ -334,6 +336,8 @@ export function App() {
     addDoc,
     deleteNode,
     renameNode,
+    moveNode,
+    trashNode,
     updateDocContent,
     updateMetadata,
   } = useProjectState({
@@ -372,7 +376,9 @@ export function App() {
   const [toolsDrawerOpen, setToolsDrawerOpen] = useState(false);
 
   const { touchModeEnabled, toggleTouchMode } = useTouchModeStore();
-  const allDocuments = useMemo(() => flattenDocs(tree), [tree]);
+  // Çöp Kutusu'ndaki belgeler derlemeye ve dışa aktarmaya girmez.
+  const exportTree = useMemo(() => withoutTrash(tree), [tree]);
+  const allDocuments = useMemo(() => flattenDocs(exportTree), [exportTree]);
 
   const handleToggleSound = useCallback(() => {
     const next = soundEngine.toggle();
@@ -451,8 +457,11 @@ export function App() {
   // Aktif klasör (Corkboard için)
   const activeFolder = useMemo(() => {
     if (activeNode?.type === 'folder') return activeNode;
-    // Doküman seçiliyse ana klasörü bul veya ilk klasörü dön
-    return tree.find((n: any) => n.type === 'folder') || { id: 'root', type: 'folder', title: 'Tüm Belgeler', children: tree };
+    // Doküman seçiliyse kendi klasörü; yoksa ilk klasör
+    const parentId = activeNode ? findParentId(tree, activeNode.id) : null;
+    return (parentId && findNodeInTree(tree, parentId))
+      || tree.find((n: any) => n.type === 'folder')
+      || { id: 'root', type: 'folder', title: 'Tüm Belgeler', children: tree };
   }, [activeNode, tree]);
 
   // --- Projeler (.opscriv paketleri) ---
@@ -654,6 +663,32 @@ export function App() {
     }
   }, [addTab]);
 
+  // Yeni belge seçili klasöre (belge seçiliyse onun klasörüne) eklenir ve açılır; Çöp Kutusu'na eklenmez.
+  const handleAddDoc = useCallback(() => {
+    const folderId = activeFolder?.id && activeFolder.id !== 'root' && !isInTrash(tree, activeFolder.id) ? activeFolder.id : null;
+    const node = addDoc('Yeni Bölüm', folderId, undefined);
+    if (node) handleSelectDoc(node);
+  }, [activeFolder?.id, addDoc, handleSelectDoc, tree]);
+
+  // Silme önce Çöp Kutusu'na taşır; Çöp Kutusu'ndaki öğe onayla kalıcı silinir.
+  const handleDeleteNode = useCallback((id: string) => {
+    const node = findNodeInTree(tree, id);
+    if (!node) return;
+    if (!isInTrash(tree, id)) {
+      trashNode(id);
+      return;
+    }
+    const what = id === 'trash' ? 'Çöp Kutusu boşaltılsın' : `"${node.title}" kalıcı olarak silinsin`;
+    if (!window.confirm(`${what} mi? Bu işlem geri alınamaz.`)) return;
+    const gone = new Set([id, ...flattenDocs([node]).map((d) => d.id)]);
+    deleteNode(id);
+    setOpenTabs((prev) => {
+      const kept = prev.filter((t) => !gone.has(t.id));
+      if (gone.has(selectedId)) setSelectedId(kept[0]?.id || '');
+      return kept;
+    });
+  }, [deleteNode, selectedId, trashNode, tree]);
+
   const handleSelectNode = useCallback((node: any) => {
     if (!node) return;
     setSelectedId(node.id);
@@ -709,7 +744,7 @@ export function App() {
       title: 'Yeni Doküman Ekle',
       group: 'Belge',
       shortcut: 'Ctrl+N',
-      run: () => addDoc('Yeni Bölüm', activeFolder?.id, undefined),
+      run: handleAddDoc,
     },
     {
       id: 'view-editor',
@@ -876,7 +911,7 @@ export function App() {
       group: 'Stüdyo Araçları',
       run: () => setToolsDrawerOpen(true),
     },
-  ], [activeFolder?.id, addDoc, toggleTheme, toggleTouchMode]);
+  ], [handleAddDoc, toggleTheme, toggleTouchMode]);
 
   // Klavye kısayolları
   useEffect(() => {
@@ -1018,7 +1053,7 @@ export function App() {
             type="button"
             className="btn"
             title="Yeni doküman ekle"
-            onClick={() => addDoc('Yeni Bölüm', activeFolder?.id, undefined)}
+            onClick={handleAddDoc}
           >
             <FilePlus size={15} /> Doküman
           </button>
@@ -1051,6 +1086,9 @@ export function App() {
           tree={tree}
           selectedId={selectedId as any}
           onSelectDoc={handleSelectDoc}
+          onRenameNode={renameNode}
+          onDeleteNode={handleDeleteNode}
+          onMoveNode={moveNode}
         />
       </aside>
 
@@ -1352,7 +1390,7 @@ export function App() {
       {/* Derleme Diyaloğu (Modal) */}
       <CompileDialog
         open={compileOpen}
-        tree={tree}
+        tree={exportTree}
         projectId={projectId}
         projectName={project.name || 'OpenScriv Projesi'}
         onClose={() => setCompileOpen(false)}

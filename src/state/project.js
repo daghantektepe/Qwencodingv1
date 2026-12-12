@@ -15,6 +15,8 @@ import {
   renameNode as treeRenameNode,
   updateDocContent as treeUpdateDocContent,
   findNode as treeFindNode,
+  moveRelative as treeMoveRelative,
+  moveToTrash as treeMoveToTrash,
   serializeTree,
   deserializeTree,
 } from './tree.js';
@@ -306,6 +308,17 @@ export function useProjectState({
     [project, commit]
   );
 
+  const moveNode = useCallback(
+    (dragId, targetId, position) =>
+      commit({ ...project, tree: treeMoveRelative(project.tree, dragId, targetId, position) }),
+    [project, commit]
+  );
+
+  const trashNode = useCallback(
+    (id) => commit({ ...project, tree: treeMoveToTrash(project.tree, id) }),
+    [project, commit]
+  );
+
   const getSelectedNode = useCallback(
     (id) => treeFindNode(project.tree, id),
     [project.tree]
@@ -319,6 +332,8 @@ export function useProjectState({
     addDoc,
     deleteNode,
     renameNode,
+    moveNode,
+    trashNode,
     updateDocContent,
     // metadata
     updateMetadata,

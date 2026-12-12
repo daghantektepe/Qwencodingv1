@@ -299,6 +299,40 @@ export function moveNode(tree, dragId, toParentId = null, toIndex = null) {
 }
 
 /**
+ * Binder sürükle-bırak: hedefe göre (before/after: hedefin kardeşi olarak, inside: klasörün sonuna) taşır.
+ * İndeks, sürüklenen düğüm çıkarıldıktan sonraki listeye göre hesaplanır.
+ */
+export function moveRelative(tree, dragId, targetId, position) {
+  if (!dragId || dragId === targetId) return tree;
+  if (position === 'inside') return moveNode(tree, dragId, targetId, null);
+  const parentId = findParentId(tree, targetId);
+  if (parentId && (parentId === dragId || isAncestor(tree, dragId, parentId))) return tree;
+  const siblings = (parentId ? findNode(tree, parentId)?.children ?? [] : tree).filter((n) => n.id !== dragId);
+  const idx = siblings.findIndex((n) => n.id === targetId);
+  if (idx === -1) return tree;
+  return moveNode(tree, dragId, parentId, position === 'before' ? idx : idx + 1);
+}
+
+// Silinen öğeler kökteki Çöp Kutusu klasörüne gider; derleme ve dışa aktarma bu klasörü atlar.
+export const TRASH_ID = 'trash';
+
+export function isInTrash(tree, id) {
+  return id === TRASH_ID || isAncestor(tree, TRASH_ID, id);
+}
+
+export function moveToTrash(tree, id) {
+  if (!id || id === TRASH_ID || !findNode(tree, id)) return tree;
+  const withTrash = findNode(tree, TRASH_ID)
+    ? tree
+    : [...tree, { id: TRASH_ID, type: 'folder', title: 'Çöp Kutusu', children: [] }];
+  return moveNode(withTrash, id, TRASH_ID, null);
+}
+
+export function withoutTrash(tree) {
+  return tree.filter((n) => n.id !== TRASH_ID);
+}
+
+/**
  * Kardesler arasinda yukari/asagi tasima (klavye/komut tabanli siralama).
  * dir: -1 yukari, +1 asagi
  */
