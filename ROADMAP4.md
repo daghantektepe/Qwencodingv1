@@ -170,6 +170,12 @@ Her fazın ölçülebilir bir kabul ölçütü var. Ölçütler gerçek pencered
 
 **Kabul:** Bu bölümün başındaki listede ❌ ve ⚠️ olan maddeler ✅ oluyor ve her biri e2e testiyle kanıtlanıyor.
 
+**Faz C durumu (12 Aralık 2026): 9 maddenin 3'ü tamamlandı.**
+- ✅ **Binder** (`3be81a6`): Yeniden adlandırma (düğme ya da F2), sürükle-bırak (önüne, arkasına, klasörün içine), Çöp Kutusu'na silme ve Çöp Kutusu'ndan onayla kalıcı silme. Yeni belge seçili klasöre ekleniyor ve otomatik açılıyor.
+- ✅ **Dışa aktarma** (`88d74c7`, `f8f34c0`): Biçimi koruyan DOCX, EPUB 3 ve baskı PDF'i (6×9 inç; her bölüm yeni sayfada). Markdown, HTML ve TXT da var. Varsayılan kapsam taslak klasörü; Çöp Kutusu hiçbir zaman derlenmiyor. Gerçek uygulamada dört biçim de dışa aktarılıp dosyalar açılarak doğrulandı. Sahte "Toplu Dağıtım Kiti" kaldırıldı.
+- ✅ **Uygulama içi güncelleme** (`af3d86c`): `electron-updater` ve GitHub Releases. Yayın akışı: `npm version minor` ve ardından `git push --follow-tags`; `release.yml` testlerden geçerse kurulum paketini ve `latest.yml`'i yayımlıyor. Paketlenmiş uygulamanın GitHub'a ulaştığı doğrulandı. **Bir sürümden diğerine tam güncelleme, ilk release yayımlanınca test edilecek.** Ayrıca mevcut 2.1.0 kurulumlarında güncelleyici yok; ilk güncelleyicili sürüm bir kez elle kurulmalı.
+- ⏳ **Kalanlar:** Projede bul ve değiştir; DOCX içe aktarma; hedefler ve yazma geçmişi; saklama süreli otomatik disk yedeği; proje verisinin pakete taşınması; menü öğelerinin bağlanması.
+
 ### Faz D — Öne çıkaran özellikler (seçilerek)
 - Scrivenings: Birden çok belgeyi tek metin olarak düzenleme.
 - Plot Grid: Bölüm ve olay örgüsü kesişimi.
