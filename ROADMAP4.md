@@ -146,12 +146,14 @@ Her fazın ölçülebilir bir kabul ölçütü var. Ölçütler gerçek pencered
 - **Otomatik kayıt:** Son başarılı kayıttan beri değişmeyen belgeler içeriksiz, `keep: true` işaretiyle gönderiliyor; ana süreç bu belgelerin dosyalarına dokunmuyor.
 - **Testler:** 5 yeni test eklendi: gecikmeli bildirim, flush, bileşen kapanırken bildirim, kısmi kayıt (arayüz tarafı) ve `keep` (ana süreç tarafı).
 
+**İkinci tur (12 Aralık 2026):**
+- **Arama:** Türkçe katlama tek geçişe indirildi ve sonucu düğüm başına önbelleğe alınıyor. 404 bin kelimede sorgudan sonuçların görünmesine kadar yaklaşık 350 ms; bunun 300 ms'si debounce bekleme süresi. Önceden arama tek başına arayüzü 130–160 ms donduruyordu. Bekleme sırasında artık "sonuç yok" yerine "aranıyor" gösteriliyor (PERF-10).
+- **İhtiyaç anında yükleme:** Zaman, Evren, Harita, Sağlık, Toplu dışa aktarma, Gece filtresi, Kısaltmalar, Sözlük ve Beta okuyucu `lazy()` ile yükleniyor. Ana JS paketi 738 KB'tan 607 KB'a indi (gzip ile 214 KB'tan 185 KB'a). Görünümler yaklaşık 25 ms'de açılıyor ve çalışma zamanı hatası yok.
+- **150 bin kelimelik belge:** İz (trace) analizine göre kalan maliyet tarayıcı tarafında: tuş başına yaklaşık 3 ms yerleşim, 4 ms boyama ve 6,5 ms isabet testi. Betik maliyeti yalnızca yaklaşık 1,6 ms. Harici ekranda p95 25–35 ms arasında. Bunu düşürmek editör sanallaştırması gerektiriyor; tek bölümde 150 bin kelime uç bir durum olduğu için bilinen sınır olarak bırakıldı.
+
 **Kalanlar:**
-- 150 bin kelimelik belgede p95 değerini 16 ms'nin altına indirmek: Harici ekranda yerleşim hesabı tuş başına 7 ms.
-- Bellek <250 MB.
-- Aramanın Worker'a ya da FTS indeksine taşınması.
+- Bellek <250 MB: Ölçülen yaklaşık 300 MB. Belleği projenin verisi tutuyor; ana süreçteki `writtenDocs` önbelleği de proje kapatılınca boşaltılmıyor.
 - Paket yazımının paralelleştirilmesi.
-- Görünümlerin ihtiyaç anında yüklenmesi (`lazy()`).
 - Editör odaktayken menü kısayoluyla başlatılan işlemler, son 300 ms'lik düzenlemeyi görmeyebilir.
 - Artık kullanılmayan `@tiptap/extension-placeholder` bağımlılığı kaldırılmalı.
 

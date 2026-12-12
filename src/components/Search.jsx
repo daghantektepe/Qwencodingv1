@@ -32,14 +32,26 @@ const TR_MAP = {
   Ö: 'ö', O: 'o', Ü: 'ü', U: 'u', G: 'ğ', Ğ: 'ğ',
 };
 
+const FOLD_MAP = { ı: 'i', ş: 's', ğ: 'g', ü: 'u', ö: 'o', ç: 'c', â: 'a', î: 'i', û: 'u', ô: 'o' };
+const TR_UPPER = new RegExp(`[${Object.keys(TR_MAP).join('')}]`, 'g');
+
 export function foldForSearch(str) {
-  const lower = String(str ?? '')
-    .split('')
-    .map((ch) => (TR_MAP[ch] !== undefined ? TR_MAP[ch] : ch))
-    .join('')
-    .toLowerCase();
-  const map = { ı: 'i', ş: 's', ğ: 'g', ü: 'u', ö: 'o', ç: 'c', â: 'a', î: 'i', û: 'u', ô: 'o' };
-  return lower.replace(/[ışğüöçâîûô]/g, (ch) => map[ch] || ch);
+  return String(str ?? '')
+    .replace(TR_UPPER, (ch) => TR_MAP[ch])
+    .toLowerCase()
+    .replace(/[ışğüöçâîûô]/g, (ch) => FOLD_MAP[ch]);
+}
+
+// Belge düğümleri değişmez nesneler (düzenleme yeni nesne üretir): katlanmış metin düğüm başına bir kez hesaplanır,
+// sonraki sorgular yalnızca indexOf yapar.
+const foldCache = new WeakMap();
+function folded(node) {
+  let f = foldCache.get(node);
+  if (!f) {
+    f = { content: foldForSearch(node.content || ''), title: foldForSearch(node.title || '') };
+    foldCache.set(node, f);
+  }
+  return f;
 }
 
 function makeSnippet(text, center, queryLen, radius = 60) {
@@ -61,7 +73,7 @@ function searchTree(tree, query) {
     for (const n of nodes || []) {
       if (n.type === 'doc') {
         const content = n.content || '';
-        const haystack = foldForSearch(content);
+        const { content: haystack, title: titleFolded } = folded(n);
         const indexes = [];
         let pos = haystack.indexOf(foldedQuery);
         while (pos !== -1 && indexes.length < 3) {
@@ -69,7 +81,6 @@ function searchTree(tree, query) {
           pos = haystack.indexOf(foldedQuery, pos + foldedQuery.length);
         }
         // Baslikta da eslesme ara
-        const titleFolded = foldForSearch(n.title || '');
         const titleMatch = titleFolded.includes(foldedQuery);
         if (indexes.length > 0 || titleMatch) {
           results.push({
@@ -157,6 +168,8 @@ export default function Search({ tree = [], projectId = 'default', open = true, 
   // Debounce'lu arama tetikleme
   useEffect(() => {
     if (timerRef.current) clearTimeout(timerRef.current);
+    // Bekleme süresince "sonuç yok" yerine aranıyor durumu gösterilir.
+    if (String(query).trim()) setSearching(true);
     timerRef.current = setTimeout(() => runSearch(query), DEBOUNCE_MS);
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);

@@ -77,15 +77,24 @@ import {
 } from 'lucide-react';
 // @ts-ignore
 import { soundEngine } from './utils/sound.js';
-import { TimelineView } from './components/Timeline/TimelineView.tsx';
-import CodexManager from './components/Codex/CodexManager';
-import { InteractiveMapViewer } from './components/Map/InteractiveMapViewer.tsx';
-import { ProjectHealthDashboard } from './components/Audit/ProjectHealthDashboard.tsx';
-import { BatchExportModal } from './components/Publish/BatchExportModal.tsx';
-import { NightFilterSettings } from './components/Theme/NightFilterSettings.tsx';
-import { SnippetManagerModal } from './components/Snippets/SnippetManagerModal.tsx';
-import { DictionaryLookupPopover } from './components/Dictionary/DictionaryLookupPopover.tsx';
-import { BetaReaderFeedbackView } from './components/Feedback/BetaReaderFeedbackView.tsx';
+// Seyrek açılan görünümler ve pencereler ilk açılışta yüklenmez; ilk kullanımda kendi parçalarından gelir.
+function lazyView<P>(load: () => Promise<React.ComponentType<P>>) {
+  const Lazy = React.lazy(() => load().then((C) => ({ default: C })));
+  return (props: P) => (
+    <React.Suspense fallback={null}>
+      <Lazy {...(props as any)} />
+    </React.Suspense>
+  );
+}
+const TimelineView = lazyView(() => import('./components/Timeline/TimelineView.tsx').then((m) => m.TimelineView));
+const CodexManager = lazyView(() => import('./components/Codex/CodexManager').then((m) => m.default));
+const InteractiveMapViewer = lazyView(() => import('./components/Map/InteractiveMapViewer.tsx').then((m) => m.InteractiveMapViewer));
+const ProjectHealthDashboard = lazyView(() => import('./components/Audit/ProjectHealthDashboard.tsx').then((m) => m.ProjectHealthDashboard));
+const BatchExportModal = lazyView(() => import('./components/Publish/BatchExportModal.tsx').then((m) => m.BatchExportModal));
+const NightFilterSettings = lazyView(() => import('./components/Theme/NightFilterSettings.tsx').then((m) => m.NightFilterSettings));
+const SnippetManagerModal = lazyView(() => import('./components/Snippets/SnippetManagerModal.tsx').then((m) => m.SnippetManagerModal));
+const DictionaryLookupPopover = lazyView(() => import('./components/Dictionary/DictionaryLookupPopover.tsx').then((m) => m.DictionaryLookupPopover));
+const BetaReaderFeedbackView = lazyView(() => import('./components/Feedback/BetaReaderFeedbackView.tsx').then((m) => m.BetaReaderFeedbackView));
 import { useTouchModeStore } from './services/platform/touchModeAdapter';
 import CustomTitlebar from './components/Window/CustomTitlebar.tsx';
 import WelcomeScreen, { type RecentProject } from './components/Project/WelcomeScreen.tsx';
