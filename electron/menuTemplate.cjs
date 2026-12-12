@@ -253,6 +253,10 @@ function buildMenuTemplate(mainWindow, options = {}) {
           label: 'Sürüm Notları (v2.0)',
           click: () => sendAction(mainWindow, 'help:release-notes'),
         },
+        {
+          label: 'Güncellemeleri Denetle…',
+          click: () => require('./updater.cjs').checkForUpdates(),
+        },
         { type: 'separator' },
         {
           label: 'OpenScriv Hakkında',

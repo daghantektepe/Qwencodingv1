@@ -2,7 +2,13 @@ appId: com.openscriv.desktop
 productName: OpenScriv
 copyright: "Copyright © 2026 OpenScriv Authors"
 npmRebuild: false
-publish: null
+# Uygulama içi güncelleme: electron-updater bu ayarla app-update.yml üretir ve GitHub Release'i okur.
+# Taslak release'ler güncelleyiciye görünmez; bu yüzden doğrudan yayımlanır.
+publish:
+  provider: github
+  owner: daghantektepe
+  repo: Qwencodingv1
+  releaseType: release
 
 directories:
   output: release-builds
@@ -32,7 +38,12 @@ win:
     - ext: opscriv
       name: OpenScriv Project Package
 
+portable:
+  artifactName: ${productName}-${version}-portable.${ext}
+
 nsis:
+  # Boşluksuz ad: yüklenen dosya adı latest.yml ile birebir aynı kalır.
+  artifactName: ${productName}-Setup-${version}.${ext}
   oneClick: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true

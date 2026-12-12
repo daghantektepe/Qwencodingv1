@@ -1,134 +1,144 @@
 /**
- * Auto-Updater & SHA-256 Release Integrity Verification
- * Phase 112: Otomatik Güncelleyici (Auto-Updater) ve Sürüm Bütünlük Kontrolü
+ * Uygulama içi güncelleme (electron-updater + GitHub Releases).
+ *
+ * Akış: açılıştan ~10 sn sonra sessiz denetim (ve Yardım > Güncellemeleri denetle); yeni sürüm varsa
+ * indirmeden önce sorulur, ilerleme görev çubuğunda görünür; indirme bitince "Şimdi yeniden başlat" ya da
+ * "Çıkışta kur". Yeniden başlatma ana pencereyi kapatarak yapılır: kapanış koruması (closeGuard) bekleyen
+ * kaydı diske yazdırır, pencereler kapanınca kurulum başlar ve uygulama yeni sürümle açılır.
+ *
+ * Yalnızca kurulu (NSIS) sürümde çalışır; taşınabilir EXE kendini güncelleyemez, indirme sayfasını açar.
  */
 
-const { ipcMain, app } = require('electron');
-const crypto = require('crypto');
-const https = require('https');
+const RELEASES_URL = 'https://github.com/daghantektepe/Qwencodingv1/releases/latest';
+const STARTUP_DELAY_MS = 10_000;
 
-function compareSemver(current, latest) {
-  const parse = (v) => String(v || '').replace(/^v/, '').split('.').map((x) => parseInt(x, 10) || 0);
-  const [cMaj = 0, cMin = 0, cPat = 0] = parse(current);
-  const [lMaj = 0, lMin = 0, lPat = 0] = parse(latest);
+let state = null;
 
-  if (lMaj > cMaj) return 1;
-  if (lMaj < cMaj) return -1;
-  if (lMin > cMin) return 1;
-  if (lMin < cMin) return -1;
-  if (lPat > cPat) return 1;
-  if (lPat < cPat) return -1;
-  return 0; // Aynı sürüm
-}
+/**
+ * deps: { app, autoUpdater, dialog, shell, getMainWindow, env, argv, setTimeout }
+ * Testler sahte bağımlılık verir; gerçek uygulamada initUpdater() electron'dan alır.
+ */
+function createUpdater(deps) {
+  const { app, autoUpdater, dialog, shell, getMainWindow } = deps;
+  const env = deps.env || process.env;
+  const argv = deps.argv || process.argv;
+  const schedule = deps.setTimeout || setTimeout;
 
-function verifySha256(dataBuffer, expectedHash) {
-  if (!dataBuffer || !expectedHash) return false;
-  const hash = crypto.createHash('sha256').update(dataBuffer).digest('hex').toLowerCase();
-  return hash === expectedHash.trim().toLowerCase();
-}
+  const portable = Boolean(env.PORTABLE_EXECUTABLE_DIR);
+  const enabled = app.isPackaged && !portable && !argv.includes('--smoke-test');
+  let manual = false; // kullanıcı menüden denetlediyse "güncelsiniz"/hata da gösterilir
+  let restartAfterClose = false;
+  let downloading = false;
 
-function computeBufferSha256(dataBuffer) {
-  return crypto.createHash('sha256').update(dataBuffer).digest('hex').toLowerCase();
-}
+  const win = () => {
+    const w = getMainWindow();
+    return w && !w.isDestroyed() ? w : null;
+  };
+  const box = (opts) => (win() ? dialog.showMessageBox(win(), opts) : dialog.showMessageBox(opts));
 
-async function fetchLatestReleaseMetadata() {
-  return new Promise((resolve) => {
-    const options = {
-      hostname: 'api.github.com',
-      path: '/repos/daghantektepe/Qwencodingv1/releases/latest',
-      headers: {
-        'User-Agent': 'OpenScriv-Desktop-App',
-        Accept: 'application/vnd.github.v3+json',
-      },
-      timeout: 3000,
-    };
+  if (enabled) {
+    autoUpdater.autoDownload = false;
+    autoUpdater.autoInstallOnAppQuit = true;
 
-    const req = https.get(options, (res) => {
-      let body = '';
-      res.on('data', (chunk) => (body += chunk));
-      res.on('end', () => {
-        try {
-          if (res.statusCode === 200) {
-            const data = JSON.parse(body);
-            resolve({
-              ok: true,
-              version: data.tag_name ? data.tag_name.replace(/^v/, '') : null,
-              releaseNotes: data.body || '',
-              htmlUrl: data.html_url || '',
-            });
-          } else {
-            resolve({ ok: false, error: `HTTP ${res.statusCode}` });
-          }
-        } catch (e) {
-          resolve({ ok: false, error: e.message });
-        }
+    autoUpdater.on('update-available', async (info) => {
+      if (downloading) return;
+      const { response } = await box({
+        type: 'info',
+        buttons: ['İndir', 'Daha sonra'],
+        defaultId: 0,
+        cancelId: 1,
+        title: 'Güncelleme var',
+        message: `OpenScriv ${info.version} hazır.`,
+        detail: `Şu anki sürüm: ${app.getVersion()}. İndirme arka planda yapılır; yazmaya devam edebilirsiniz.`,
       });
+      if (response !== 0) return;
+      downloading = true;
+      autoUpdater.downloadUpdate().catch(() => {}); // hata 'error' olayıyla bildirilir
     });
 
-    req.on('error', (err) => resolve({ ok: false, error: err.message }));
-    req.on('timeout', () => {
-      req.destroy();
-      resolve({ ok: false, error: 'Ağ zaman aşımı' });
+    autoUpdater.on('update-not-available', () => {
+      if (!manual) return;
+      manual = false;
+      box({ type: 'info', buttons: ['Tamam'], title: 'Güncel', message: `En güncel sürümü kullanıyorsunuz (${app.getVersion()}).` });
     });
-  });
+
+    autoUpdater.on('download-progress', (p) => {
+      win()?.setProgressBar(Math.max(0, Math.min(1, (p.percent || 0) / 100)));
+    });
+
+    autoUpdater.on('update-downloaded', async (info) => {
+      downloading = false;
+      win()?.setProgressBar(-1);
+      const { response } = await box({
+        type: 'info',
+        buttons: ['Şimdi yeniden başlat', 'Çıkışta kur'],
+        defaultId: 0,
+        cancelId: 1,
+        title: 'Güncelleme indirildi',
+        message: `OpenScriv ${info.version} kurulmaya hazır.`,
+        detail: 'Yeniden başlatmadan önce açık projeniz kaydedilir.',
+      });
+      if (response !== 0) return; // autoInstallOnAppQuit: bir sonraki çıkışta kurulur
+      restartAfterClose = true;
+      const w = win();
+      if (w) w.close(); // closeGuard kaydı bitirir; pencereler kapanınca onAllWindowsClosed kurar
+      else autoUpdater.quitAndInstall(false, true);
+    });
+
+    autoUpdater.on('error', (err) => {
+      downloading = false;
+      win()?.setProgressBar(-1);
+      console.error('[updater]', err);
+      if (!manual) return;
+      manual = false;
+      box({ type: 'error', buttons: ['Tamam'], title: 'Güncelleme denetlenemedi', message: 'Güncelleme sunucusuna ulaşılamadı.', detail: String(err?.message || err) });
+    });
+
+    schedule(() => autoUpdater.checkForUpdates().catch(() => {}), STARTUP_DELAY_MS);
+  }
+
+  return {
+    enabled,
+    /** Yardım > Güncellemeleri denetle */
+    async checkForUpdates() {
+      if (!enabled) {
+        const { response } = await box({
+          type: 'info',
+          buttons: ['İndirme sayfasını aç', 'Kapat'],
+          defaultId: 0,
+          cancelId: 1,
+          title: 'Güncelleme',
+          message: portable
+            ? 'Taşınabilir sürüm kendini güncelleyemez.'
+            : 'Güncelleme yalnızca kurulu sürümde denetlenir.',
+          detail: 'Son sürümü indirme sayfasından alabilirsiniz.',
+        });
+        if (response === 0) shell.openExternal(RELEASES_URL);
+        return;
+      }
+      manual = true;
+      await autoUpdater.checkForUpdates().catch(() => {});
+    },
+    /** main.cjs 'window-all-closed': güncelleme için kapanıyorsa kurup yeniden başlatır. */
+    onAllWindowsClosed() {
+      if (!restartAfterClose) return false;
+      autoUpdater.quitAndInstall(false, true);
+      return true;
+    },
+  };
 }
 
-function registerUpdaterHandlers() {
-  if (!ipcMain || typeof ipcMain.handle !== 'function') return;
-
-  ipcMain.handle('updater:check', async (_evt, options = {}) => {
-    const currentVersion = (app && typeof app.getVersion === 'function') ? app.getVersion() : '2.1.0';
-
-    // Test veya simülasyon argümanı varsa öncelikli kullan
-    if (options.simulateVersion) {
-      const targetVersion = options.simulateVersion;
-      const hasUpdate = compareSemver(currentVersion, targetVersion) > 0;
-      return {
-        hasUpdate,
-        currentVersion,
-        latestVersion: targetVersion,
-        releaseNotes: '• Faz 101-120 Desktop Mastery tamamlandı.\n• SQLite FTS5 yüksek hızlı arama motoru.\n• Çerçevesiz özel başlık çubuğu.',
-        downloadUrl: `https://github.com/daghantektepe/Qwencodingv1/releases/tag/v${targetVersion}`,
-        sha256: computeBufferSha256(Buffer.from(targetVersion)),
-      };
-    }
-
-    // Gerçek GitHub Release kontrolü
-    const releaseRes = await fetchLatestReleaseMetadata();
-    if (releaseRes.ok && releaseRes.version) {
-      const hasUpdate = compareSemver(currentVersion, releaseRes.version) > 0;
-      return {
-        hasUpdate,
-        currentVersion,
-        latestVersion: releaseRes.version,
-        releaseNotes: releaseRes.releaseNotes,
-        downloadUrl: releaseRes.htmlUrl,
-        sha256: null,
-      };
-    }
-
-    // Ağ erişimi yoksa veya yeni sürüm henüz çıkmadıysa mevcut sürümü bildir
-    return {
-      hasUpdate: false,
-      currentVersion,
-      latestVersion: currentVersion,
-      releaseNotes: 'Mevcut sürüm günceldir.',
-      downloadUrl: '',
-      sha256: null,
-    };
-  });
-
-  ipcMain.handle('updater:install-restart', () => {
-    if (app && typeof app.quit === 'function') {
-      app.quit();
-    }
-    return { ok: true };
-  });
+function initUpdater(getMainWindow) {
+  const { app, dialog, shell } = require('electron');
+  const { autoUpdater } = require('electron-updater');
+  state = createUpdater({ app, autoUpdater, dialog, shell, getMainWindow });
+  return state;
 }
 
 module.exports = {
-  compareSemver,
-  verifySha256,
-  computeBufferSha256,
-  registerUpdaterHandlers,
+  createUpdater,
+  initUpdater,
+  checkForUpdates: () => state?.checkForUpdates(),
+  onAllWindowsClosed: () => Boolean(state?.onAllWindowsClosed()),
+  RELEASES_URL,
 };

@@ -43,8 +43,6 @@ const ALLOWED_INVOKE_CHANNELS = new Set([
   'window:broadcast-event',
 
   // Updater
-  'updater:check',
-  'updater:install-restart',
 
   // Clipboard & Rich Media
   'clipboard:read-rich',

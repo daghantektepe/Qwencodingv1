@@ -491,10 +491,9 @@ app.whenReady().then(() => {
     console.error('[main] pdfPrinter.cjs yuklenemedi:', err);
   }
 
-  // 15) Otomatik Güncelleyici ve Sürüm Kontrolü (Faz 112)
+  // 15) Uygulama içi güncelleme (electron-updater + GitHub Releases)
   try {
-    const { registerUpdaterHandlers } = require('./updater.cjs');
-    registerUpdaterHandlers();
+    require('./updater.cjs').initUpdater(() => mainWindow);
   } catch (err) {
     console.error('[main] updater.cjs yuklenemedi:', err);
   }
@@ -547,6 +546,8 @@ app.on('will-quit', () => {
 });
 
 app.on('window-all-closed', () => {
+  // Güncelleme için kapatıldıysa (kayıt bitti) kurulum başlar ve uygulama yeniden açılır.
+  if (require('./updater.cjs').onAllWindowsClosed()) return;
   if (process.platform !== 'darwin') {
     app.quit();
   }
