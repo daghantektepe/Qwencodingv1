@@ -2,13 +2,11 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 /**
- * OpenScriv — Vite yapılandırması (Faz 29 düzeltmesi).
+ * OpenScriv — Vite yapılandırması.
  *
- * p29-s2 değişiklikleri:
- *  - resolve.extensions: .jsx/.js uzantılı bileşenlerin (Scratchpad, Corkboard,
- *    StatusBar vb.) App.tsx içinden sorunsuz çözümlenmesi garanti altına alındı.
- *  - test (Vitest): jsdom ortamı, globals ve setupFiles ile React test
- *    altyapısı tanımlandı; tsconfig kapsamı tests/ dizinini de içeriyor.
+ * resolve.extensions: .jsx/.js uzantılı bileşenlerin (Scratchpad, Corkboard,
+ * StatusBar vb.) App.tsx içinden sorunsuz çözümlenmesi garanti altına alındı.
+ * Test ayarları yalnızca vitest.config.ts içindedir.
  */
 export default defineConfig({
   base: './',
@@ -22,12 +20,5 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-  },
-  test: {
-    environment: 'jsdom',
-    globals: true,
-    pool: 'threads',
-    setupFiles: ['./tests/setup.ts'],
-    include: ['tests/**/*.{test,spec}.{ts,tsx}'],
   },
 });

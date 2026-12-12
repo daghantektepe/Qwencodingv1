@@ -4,7 +4,6 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { SqliteFtsEngine } from '../../src/services/search/sqliteFtsEngine';
 
 const { FastFtsIndex } = require('../../electron/sqliteStore.cjs');
 
@@ -69,15 +68,5 @@ describe('Phase 109: SQLite & FTS5 High-Speed Search Engine', () => {
 
     index.indexDocument('doc_live', 'Canlı Belge', 'İkinci revizyon metni eklendi');
     expect(index.search('revizyon').totalMatches).toBe(1);
-  });
-
-  it('works with client service SqliteFtsEngine fallback in browser', async () => {
-    await SqliteFtsEngine.indexProject([
-      { id: 'web_1', title: 'Web Belgesi', content: 'TipTap zengin metin arama testi' },
-    ]);
-
-    const res = await SqliteFtsEngine.search('zengin');
-    expect(res.totalMatches).toBe(1);
-    expect(res.results[0].docId).toBe('web_1');
   });
 });

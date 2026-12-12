@@ -1,12 +1,15 @@
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
+import { vi } from 'vitest';
 
 // ProseMirror (TipTap editörü) jsdom'da olmayan yerleşim API'lerini çağırır.
 const emptyRect = () => new DOMRect(0, 0, 0, 0);
 const emptyRects = () => Object.assign([], { item: () => null }) as unknown as DOMRectList;
 Range.prototype.getBoundingClientRect ??= emptyRect;
 Range.prototype.getClientRects ??= emptyRects;
-Text.prototype.getBoundingClientRect ??= emptyRect;
-Text.prototype.getClientRects ??= emptyRects;
+// Text has no layout API in the DOM typings either; jsdom lacks it at runtime.
+const textProto = Text.prototype as Text & Pick<Range, 'getBoundingClientRect' | 'getClientRects'>;
+textProto.getBoundingClientRect ??= emptyRect;
+textProto.getClientRects ??= emptyRects;
 document.elementFromPoint ??= () => null;
 
 // Mock canvas getContext for tests

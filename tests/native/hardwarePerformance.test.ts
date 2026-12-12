@@ -38,7 +38,7 @@ describe('Phase 110: GPU Hardware Acceleration & VSync Fluidity', () => {
       }),
     } as any;
 
-    const gpuInfo = await window.electronAPI!.invoke('hardware:get-gpu-info');
+    const gpuInfo = await window.electronAPI!.invoke!('hardware:get-gpu-info');
 
     expect(gpuInfo.ok).toBe(true);
     expect(gpuInfo.hardwareAccelerated).toBe(true);

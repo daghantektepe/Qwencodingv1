@@ -78,7 +78,7 @@ export function estimateReadingTimeMinutes(text, wordsPerMinute = 200) {
 
 /**
  * Agactaki TUM dokumanlarin toplam kelime sayisini hesaplar.
- * @param {Node[]} tree
+ * @param {Array<{ type: string, content?: string, children?: unknown[] }>} tree binder agaci
  */
 export function countTreeWords(tree) {
   let total = 0;
