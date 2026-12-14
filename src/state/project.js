@@ -214,15 +214,6 @@ export function loadProject(json) {
  * @param {string} [options.projectName]
  * @param {(project:Object) => void} [options.onPersist] - her degisiklikte
  *        cagrilir; App.jsx bunu save-project-tree IPC'sine baglayarak diska yazar.
- * @returns {{
- *   project, tree, setProject,
- *   addDoc(title, parentId, factory), deleteNode(id), renameNode(id, title),
- *   updateDocContent(id, content, contentHtml?),
- *   updateMetadata(docId, newMeta),
- *   getMetadata(docId),
- *   addKeyword(id, kw), removeKeyword(id, kw), toggleLabel(id, label),
- *   getSelectedNode(id)
- * }}
  */
 export function useProjectState({
   initialTree = [],
